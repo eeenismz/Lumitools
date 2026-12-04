@@ -9,6 +9,9 @@ require_once __DIR__ . '/../normalize.php';
 class ExplorerProvider implements DataProvider {
     // Seconds a stored snapshot counts as fresh before the explorer is asked again (be polite to their server)
     const FRESH_SECONDS = 300;
+    // After a failed call, wait this long before asking the explorer again, so an outage doesn't make
+    // every request hang for the curl timeout (each app load sends several requests)
+    const RETRY_AFTER_FAIL_SECONDS = 60;
 
     private $name;
     private $refreshed = false;
@@ -58,9 +61,23 @@ class ExplorerProvider implements DataProvider {
             return;
         }
 
+        // The mtime of this file marks the last failed call (public/api/data/, writable by PHP, denied by nginx)
+        $failMark = dirname(__DIR__, 2) . '/data/explorer-failed';
+        $recentFail = is_file($failMark) && time() - filemtime($failMark) < self::RETRY_AFTER_FAIL_SECONDS;
+        if ($recentFail) {
+            if ($latestAt) {
+                return;
+            }
+            throw new RuntimeException('explorer failed recently, waiting before retry');
+        }
+
         try {
             $character = lumi_mcp_call('get_character', array('name' => $this->name));
+            if (is_file($failMark)) {
+                @unlink($failMark);
+            }
         } catch (Exception $e) {
+            @touch($failMark);
             if ($latestAt) {
                 error_log('lumitools: explorer refresh failed, serving stored data: ' . $e->getMessage());
                 return;

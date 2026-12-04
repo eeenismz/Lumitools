@@ -77,7 +77,7 @@
     if (!s) {
       if (!data.needToken) {
         body.appendChild(el('section', { class: 'card' }, [
-          el('p', { text: 'No saved gear for ' + jobName(job) + ' yet. Connect once to load it.' })
+          el('p', { text: 'No saved gear for ' + jobName(job) + ' yet. It appears after the game shows you on ' + jobName(job) + ' once.' })
         ]));
       }
       return;
