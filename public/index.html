@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the layout use the notch area; header/tab bar pad with env(safe-area-inset-*) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0f1f">
+  <meta name="description" content="Lumitools: a game companion for your character, gear and builds.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lumitools">
+  <title>Lumitools</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <h1 id="title" tabindex="-1">Lumitools</h1>
+    <div id="offline" class="banner banner--offline" hidden>
+      <span class="info" aria-hidden="true">!</span>
+      <p id="offline-text">Offline</p>
+    </div>
+    <div id="progress" class="progress" hidden></div>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <nav class="tabs" aria-label="Main">
+    <a href="#home" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11 L12 4 L21 11 V20 H15 V14 H9 V20 H3 Z"/></svg>
+      <span>Home</span>
+    </a>
+    <a href="#character" data-tab="character">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20 C5.6 16.2 8.5 14.6 12 14.6 C15.5 14.6 18.4 16.2 19.5 20"/></svg>
+      <span>Character</span>
+    </a>
+    <a href="#settings" data-tab="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7 H20 M4 17 H20"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>
+      <span>Settings</span>
+    </a>
+  </nav>
+</div>
+
+<!-- Gear bottom sheet lives outside #app so it stays usable while #app is inert -->
+<div id="scrim" class="scrim"></div>
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="grab" aria-hidden="true"></div>
+  <div id="sheet-body"></div>
+</section>
+
+<!-- The one live region: JS writes messages here (offline, synced, tag saved) -->
+<div id="live" role="status" aria-live="polite" class="sr-only"></div>
+
+<script defer src="js/store.js"></script>
+<script defer src="js/api.js"></script>
+<script defer src="js/buildcheck.js"></script>
+<script defer src="js/views/home.js"></script>
+<script defer src="js/views/character.js"></script>
+<script defer src="js/views/gear-sheet.js"></script>
+<script defer src="js/views/settings.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>

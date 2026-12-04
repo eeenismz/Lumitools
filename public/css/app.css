@@ -1,0 +1,222 @@
+/* Lumitools styles. Tokens and components follow design-system/lumitools.md.
+   Dark only, mobile first (375px), system fonts (offline-first). */
+
+:root{
+  --bg:#0c0f1f;        /* page, ink indigo */
+  --surface:#151a33;   /* cards, tab bar */
+  --surface-2:#1e2447; /* slots, inputs, pressed */
+  --line:#2c3466;      /* 1px borders */
+  --text:#eef0ff;      /* 15:1 on bg */
+  --muted:#a3abd1;     /* 7:1 on surface */
+  --accent:#4fe3c8;    /* lumi mint; text on accent = --bg */
+  --ok:#4ade80; --warn:#fbbf24; --fail:#ff7a7a;      /* all >=7:1 on surface */
+  --bloodlord:#c42a43; --bloodlord-text:#fff;        /* 5.3:1 white on it */
+  --radius:14px; --radius-sm:10px; --radius-pill:999px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --fs-xs:12px; --fs-sm:14px; --fs-md:16px; --fs-lg:20px; --fs-xl:28px; /* body min 16 on inputs: stops iOS zoom */
+  --tap:44px; --tabbar-h:60px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace; /* serials, numbers */
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{color-scheme:dark;background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;font:var(--fs-md)/1.45 var(--font);color:var(--text);background:var(--bg);
+  padding-bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--s4))}
+select,input,button{font:inherit;color:var(--text);min-height:var(--tap)}
+select{background-color:var(--surface-2)}
+select option{background-color:var(--surface-2);color:var(--text)}
+
+/* Hidden attribute must always win over component display rules. */
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* Programmatic focus targets (page h1, sheet h2) are not interactive: no ring on them. */
+[tabindex="-1"]:focus{outline:none}
+
+h1,h2,p{margin:0}
+h1,h2{font-size:var(--fs-lg);font-weight:700}
+.label{font-weight:600}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.muted{color:var(--muted)}
+.small{font-size:var(--fs-sm)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{flex-wrap:wrap}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
+.stack{display:flex;flex-direction:column;gap:var(--s3)}
+.field{display:flex;flex-direction:column;gap:var(--s2)}
+.input-row{display:flex;gap:var(--s2)}
+.input-row .input{flex:1;min-width:0}
+
+/* Header: sticky, pads for the notch. Holds the one h1 and the offline banner. */
+.top{position:sticky;top:0;z-index:10;background:var(--bg);
+  padding:calc(env(safe-area-inset-top) + var(--s3)) var(--s4) var(--s2)}
+.top h1{padding-top:var(--s1)}
+.view{padding:var(--s2) var(--s4) var(--s4)}
+
+/* Banners: offline, mismatch, orphan notice, errors. Min height reserved so the layout does not jump. */
+.banner{display:flex;gap:var(--s3);align-items:flex-start;background:var(--surface-2);
+  border-left:4px solid var(--warn);border-radius:var(--radius-sm);padding:var(--s3);min-height:40px;margin-top:var(--s2)}
+.banner p{flex:1;min-width:0}
+.banner--fail{border-left-color:var(--fail)}
+.banner .btn{margin-top:0}
+.info{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+  border:1px solid currentColor;color:var(--warn);font-size:var(--fs-xs);font-weight:700;font-style:normal}
+.progress{height:2px;background:var(--accent);margin-top:var(--s2);border-radius:2px}
+
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4)}
+.card--check{border-left:4px solid var(--accent)}
+.card h2{margin-bottom:var(--s2)}
+.eyebrow{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+.char-head{display:flex;align-items:center;gap:var(--s3)}
+.char-name{flex:1;min-width:0}
+.char-name h2{overflow-wrap:anywhere}
+.avatar{flex:none;width:48px;height:48px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);
+  display:grid;place-items:center;font-size:var(--fs-lg);font-weight:700;color:var(--accent)}
+.silver{margin-top:var(--s3)}
+.synced{margin-top:var(--s3)}
+.synced.is-stale{color:var(--warn)}
+
+.score{font:700 var(--fs-xl)/1 var(--mono);font-variant-numeric:tabular-nums}
+.score--ok{color:var(--ok)}
+.score--warn{color:var(--warn)}
+.score--fail{color:var(--fail)}
+.pips{display:flex;gap:var(--s2);align-items:center}
+.card--check .btn{margin-top:var(--s4)}
+
+/* Status dot + word (online, data source). Colour is never the only signal. */
+.status{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sm)}
+.status .dot{width:10px;height:10px;border-radius:50%;background:currentColor}
+.status--ok{color:var(--ok)}
+.status--muted{color:var(--muted)}
+
+/* Buttons and links */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:var(--tap);
+  padding:0 var(--s4);border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface-2);
+  color:var(--text);font-weight:600;text-decoration:none;cursor:pointer}
+.btn--primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn--danger{background:transparent;border-color:var(--fail);color:var(--fail)}
+.btn--ghost{background:transparent}
+.btn--block{display:flex;width:100%;min-height:48px}
+.icon-btn{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;
+  background:var(--surface-2);font-size:24px;line-height:1;cursor:pointer}
+
+.input{width:100%;min-height:48px;padding:0 var(--s3);border-radius:var(--radius-sm);
+  border:1px solid var(--line);background:var(--surface-2);font-size:var(--fs-md)}
+
+/* Key/value rows (settings, sheet) */
+.kv{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:56px;
+  padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+
+/* Segmented control (job switcher): role=radiogroup, two role=radio buttons */
+.seg{display:flex;gap:var(--s2);background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius-pill);padding:4px}
+.seg button{flex:1;min-height:48px;border:0;border-radius:var(--radius-pill);background:var(--surface-2);
+  color:var(--text);font-weight:600;cursor:pointer}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--bg)}
+
+/* Paper-doll gear grid: 3 columns. Row 4 = accessory1 accessory2 in columns 1-2. */
+.doll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);
+  grid-template-areas:"head face mouth" "sword armor shield" "garment shoes ammo" "acc1 acc2 ."}
+[data-slot="head"]{grid-area:head}
+[data-slot="face"]{grid-area:face}
+[data-slot="mouth"]{grid-area:mouth}
+[data-slot="sword"]{grid-area:sword}
+[data-slot="armor"]{grid-area:armor}
+[data-slot="shield"]{grid-area:shield}
+[data-slot="garment"]{grid-area:garment}
+[data-slot="shoes"]{grid-area:shoes}
+[data-slot="ammo"]{grid-area:ammo}
+[data-slot="accessory1"]{grid-area:acc1}
+[data-slot="accessory2"]{grid-area:acc2}
+
+.slot{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  min-height:84px;width:100%;min-width:0;padding:var(--s2) var(--s2) 26px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
+  color:var(--text);text-align:left;cursor:pointer}
+.slot.is-empty{border-style:dashed;cursor:default;color:var(--muted)}
+/* Name is one line and truncates before the refine chip in the top-right corner. */
+.slot-name{display:block;max-width:100%;font-size:var(--fs-xs);text-transform:uppercase;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:30px}
+.slot .piece{font-size:var(--fs-sm);line-height:1.25;overflow:hidden;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.slot.is-bl{box-shadow:0 0 0 1px var(--bloodlord)}
+.refine{position:absolute;top:6px;right:4px;min-width:28px;height:20px;padding:0 6px;border-radius:var(--radius-pill);
+  background:var(--accent);color:var(--bg);font:700 var(--fs-xs)/20px var(--mono);text-align:center}
+.bl-badge{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:2px;
+  padding:1px 8px;border-radius:var(--radius-pill);background:var(--bloodlord);color:var(--bloodlord-text);
+  font-size:11px;font-weight:700;line-height:1.5}
+.bl-badge .manual{font-weight:400;color:rgba(255,255,255,.8)}
+
+/* Stat chips */
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.chip{display:inline-flex;align-items:center;min-height:28px;padding:2px 10px;border-radius:var(--radius-pill);
+  background:var(--surface-2);border:1px solid var(--line);font-family:var(--mono);font-size:var(--fs-sm);
+  font-variant-numeric:tabular-nums}
+
+/* Build Check rows */
+.checks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);overflow:hidden}
+.check{display:grid;grid-template-columns:28px minmax(0,1fr);gap:var(--s3);align-items:start;
+  padding:var(--s3);border-bottom:1px solid var(--line)}
+.check:last-child{border-bottom:0}
+.check.is-warn{box-shadow:inset 3px 0 0 var(--warn)}
+.check.is-fail{box-shadow:inset 3px 0 0 var(--fail)}
+.check-title{font-size:var(--fs-md);font-weight:600}
+.check-reason{color:var(--muted);font-size:var(--fs-sm);overflow-wrap:anywhere}
+
+/* Status icons: coloured circle with a dark glyph. Colour comes from the class. */
+.sicon{display:block;flex:none}
+.sicon circle{fill:currentColor}
+.sicon path{stroke:var(--bg)}
+.sicon--ok{color:var(--ok)}
+.sicon--warn{color:var(--warn)}
+.sicon--fail{color:var(--fail)}
+.pips .sicon{width:24px;height:24px}
+
+/* Tab bar: fixed, equal columns, 3px accent bar on the active tab */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;
+  height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  background:var(--surface);border-top:1px solid var(--line)}
+.tabs a{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;min-height:var(--tap);color:var(--muted);text-decoration:none;font-size:var(--fs-xs);font-weight:600}
+.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.is-active{color:var(--accent)}
+.tabs a.is-active::before{content:"";position:absolute;top:0;left:16px;right:16px;height:3px;
+  border-radius:0 0 3px 3px;background:var(--accent)}
+
+/* Gear bottom sheet. Visibility switches instantly on open (so focus works) and waits 200ms on close. */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(5,7,18,.7);opacity:0;visibility:hidden;
+  transition:opacity 200ms,visibility 0s 200ms}
+.scrim.is-open{opacity:1;visibility:visible;transition:opacity 200ms,visibility 0s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-height:85vh;max-height:85dvh;overflow-y:auto;
+  background:var(--surface);border-radius:20px 20px 0 0;border:1px solid var(--line);border-bottom:0;
+  padding:var(--s2) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+  transform:translateY(100%);visibility:hidden;transition:transform 200ms,visibility 0s 200ms}
+.sheet.is-open{transform:none;visibility:visible;transition:transform 200ms,visibility 0s}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto var(--s3)}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}
+.sheet-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet .chips{margin:var(--s3) 0}
+.sheet .label{margin-top:var(--s3)}
+
+/* Toggle switch: 52x32. Off = surface, on = Blood Lord red. */
+.switch{position:relative;flex:none;width:52px;height:32px;min-height:32px;padding:0;border-radius:var(--radius-pill);
+  border:1px solid var(--line);background:var(--surface-2);cursor:pointer}
+/* Invisible hit area so the 32px-high switch still gets a 44px touch target */
+.switch::before{content:"";position:absolute;top:-7px;bottom:-7px;left:-4px;right:-4px}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:var(--text);transition:transform 150ms}
+.switch[aria-checked="true"]{background:var(--bloodlord);border-color:var(--bloodlord)}
+.switch[aria-checked="true"]::after{transform:translateX(20px);background:var(--bloodlord-text)}
+.switch[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+/* Reduced motion: no transitions or animations */
+@media (prefers-reduced-motion:reduce){
+  *{transition-duration:0s!important;animation:none!important}
+}
