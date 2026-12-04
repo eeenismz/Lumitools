@@ -36,3 +36,6 @@ coverage/
 .DS_Store
 *.log
 .claude/settings.local.json
+
+# ---- Private notes (personal game data, stays local) ----
+lumivara-pwa-spec.md

@@ -4,12 +4,13 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 
 ## Done
 - Security baseline: .gitignore, .env.example, gitleaks pre-commit hook + personal-term denylist, GitHub Action secret scan, SECURITY.md
+- Project setup: todo.md, memory.md, README.md, Linear project
+- Phase 1 decisions: plain HTML/CSS/JS + PHP/SQLite, hosted at estains-tech.com/apps/lumitools/, spec kept local (gitignored)
 
 ## In Progress
-- Phase 1 (MVP) plan: waiting for stack and hosting confirmation
+- Phase 1 (MVP) milestone plan: waiting for go-ahead
 
 ## Pending
-- Decide where the spec file lives (local gitignored folder or a redacted copy in the repo)
 - Phase 1: scaffold app/ (PWA shell, manifest, service worker, IndexedDB cache)
 - Phase 1: api/ with DataProvider interface + MockProvider (fictional character)
 - Phase 1: Home screen
