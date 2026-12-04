@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/providers/DataProvider.php';
 require_once __DIR__ . '/lib/providers/MockProvider.php';
 require_once __DIR__ . '/lib/providers/ExplorerProvider.php';
+require_once __DIR__ . '/lib/insights.php';
 
 // All responses are JSON and must never be cached (personal data).
 header('Content-Type: application/json');
@@ -52,9 +53,13 @@ function lumi_tag_out($row) {
     );
 }
 
-lumi_require_token();
-
 $route = isset($_GET['route']) && is_string($_GET['route']) ? $_GET['route'] : '';
+// The daily cron job (cron-job.org) has its own token, so the app token never has to leave the phone.
+if ($route === 'cron-silver') {
+    lumi_require_token('CRON_TOKEN', 'HTTP_X_CRON_TOKEN');
+} else {
+    lumi_require_token();
+}
 $method = $_SERVER['REQUEST_METHOD'];
 $jobs = array('kensei', 'ironfist');
 
@@ -64,6 +69,9 @@ $allowed = array(
     'snapshot' => array('GET'),
     'templates' => array('GET'),
     'tags' => array('GET', 'POST', 'DELETE'),
+    'gear-info' => array('GET'),
+    'silver' => array('GET'),
+    'cron-silver' => array('GET'),
 );
 if (!isset($allowed[$route])) {
     lumi_respond(404, array('error' => 'not found'));
@@ -96,6 +104,59 @@ try {
             lumi_respond(404, array('error' => 'no data for this job yet', 'code' => 'no_snapshot'));
         }
         lumi_respond(200, $snapshot);
+    }
+
+    // Routes below need real data: with the mock provider they answer 409 code needs_explorer.
+    if (in_array($route, array('gear-info', 'silver', 'cron-silver'), true)
+        && lumi_env('DATA_PROVIDER', 'mock') !== 'explorer') {
+        lumi_respond(409, array('error' => 'needs real data', 'code' => 'needs_explorer'));
+    }
+    $character = lumi_env('CHARACTER_NAME', '');
+
+    if ($route === 'gear-info') {
+        $serial = isset($_GET['serial']) ? $_GET['serial'] : '';
+        if (!lumi_valid_serial($serial)) {
+            lumi_respond(400, array('error' => 'invalid serial'));
+        }
+        // 10 minutes: history rarely changes, and the sheet may be opened many times
+        $find = lumi_explorer_cached('find_item', array('name' => $character, 'item' => $serial), 600);
+        $trace = lumi_explorer_cached('trace_gear', array('serial' => $serial), 600);
+        $out = lumi_gear_info($find['data'], $trace['data']);
+        $out['serial'] = $serial;
+        $out['fetchedAt'] = $find['fetchedAt'];
+        $out['stale'] = $find['stale'] || $trace['stale'];
+        lumi_respond(200, $out);
+    }
+
+    if ($route === 'silver') {
+        $hours = isset($_GET['hours']) ? (int) $_GET['hours'] : 24;
+        if ($hours !== 24 && $hours !== 72) {
+            lumi_respond(400, array('error' => 'hours must be 24 or 72'));
+        }
+        // Refresh the snapshot first (also records a Silver point), then the window summary
+        lumi_provider()->getCurrentJob();
+        $w = lumi_explorer_cached('where_did_silver_go', array('name' => $character, 'hours' => $hours), 600);
+        $since = isset($w['data']['since']) ? $w['data']['since'] : gmdate('Y-m-d\TH:i:s\Z', time() - $hours * 3600);
+        $out = lumi_silver_window($w['data'], $hours, lumi_silver_point_after($since));
+        $rows = lumi_db()->query('SELECT * FROM silver_days ORDER BY day DESC LIMIT 31')->fetchAll();
+        $out['days'] = lumi_silver_days(array_reverse($rows));
+        $out['fetchedAt'] = $w['fetchedAt'];
+        $out['stale'] = $w['stale'];
+        lumi_respond(200, $out);
+    }
+
+    if ($route === 'cron-silver') {
+        // Records the 24 hours before now under today's Thailand date. Run once a day at a fixed time.
+        $w = lumi_explorer_call('where_did_silver_go', array('name' => $character, 'hours' => 24));
+        $win = lumi_silver_window($w, 24);
+        $day = (new DateTime('now', new DateTimeZone('Asia/Bangkok')))->format('Y-m-d');
+        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $stmt = lumi_db()->prepare('INSERT OR REPLACE INTO silver_days
+            (day, silver_end, paid, by_kind, sent, received, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute(array($day, (int) $win['silverNow'], $win['paidTotal'], json_encode($win['byKind']),
+            $win['sent'], $win['received'], $now));
+        lumi_record_silver_point($now, (int) $win['silverNow']);
+        lumi_respond(200, array('ok' => true, 'day' => $day));
     }
 
     if ($route === 'templates') {

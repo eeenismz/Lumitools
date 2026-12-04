@@ -27,6 +27,29 @@ function lumi_db() {
         json TEXT NOT NULL,
         taken_at TEXT NOT NULL
     )');
+    // Short-lived copies of explorer tool replies (lib/explorer.php). cache_key = tool + arguments.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS explorer_cache (
+        cache_key TEXT PRIMARY KEY,
+        json TEXT NOT NULL,
+        fetched_at TEXT NOT NULL
+    )');
+    // One row per Thailand date, written by the daily cron (route cron-silver): the 24 h before the run.
+    // by_kind is the paidToGame.byKind list as JSON.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS silver_days (
+        day TEXT PRIMARY KEY,
+        silver_end INTEGER NOT NULL,
+        paid INTEGER NOT NULL,
+        by_kind TEXT NOT NULL,
+        sent INTEGER NOT NULL,
+        received INTEGER NOT NULL,
+        recorded_at TEXT NOT NULL
+    )');
+    // Silver held at each explorer refresh (at most one per 5 minutes), so the app can measure Silver
+    // gained over a window; the explorer itself only reports Silver now. Kept for 40 days.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS silver_points (
+        at TEXT PRIMARY KEY,
+        silver INTEGER NOT NULL
+    )');
     $pdo->exec('CREATE TABLE IF NOT EXISTS templates (
         job TEXT PRIMARY KEY,
         json TEXT NOT NULL,
