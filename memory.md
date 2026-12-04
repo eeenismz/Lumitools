@@ -7,6 +7,8 @@
 - 2026-12-04 Blood Lord 6-piece set counts these armor slots: armor, head, face, mouth, garment, shoes.
 - 2026-12-04 The spec (lumivara-pwa-spec.md) holds personal game data (character name, serials, Silver, storage), so it is gitignored and stays local.
 - 2026-12-04 nginx deny rules for api/lib, api/data and api/mock use `^~` prefix locations, because a regex location like `location ~ \.php$` listed earlier would otherwise run PHP files in lib/ instead of denying them.
+- 2026-12-04 Real data comes from the explorer's public MCP server (`/api/explorer/mcp`, offered on its "Connect AI" page), not its internal `/api/explorer` JSON: the game's terms (section 11) ban scraping game data and robots.txt blocks `/api/`.
+- 2026-12-04 Daily Silver rows are keyed by Thailand date and the cron runs at 23:55 Bangkok; a second run on the same date is skipped, because the farm formula assumes 24 h between rows.
 
 ## Rejected Approaches
 - 2026-12-04 Spec's suggested stack (Vite + React + TypeScript + Tailwind, Cloudflare Workers/D1/Pages): outside Rule 1; plain JS + PHP/SQLite covers Phase 1.
@@ -16,3 +18,7 @@
 - 2026-12-04 On macOS the file system ignores case, so local `.htaccess` deny rules must use `(?i)`: without it `.ENV` and `api/Data/lumitools.sqlite` were readable through MAMP. Not an issue on the server (nginx + ext4 are case-sensitive).
 - 2026-12-04 The service worker serves the shell cache-first, so `SHELL_VERSION` in public/sw.js must be bumped with every shell file change, or phones keep the old files. sw.js itself must bypass Cloudflare's cache (see README).
 - 2026-12-04 Headless Chrome with `--virtual-time-budget` cannot open IndexedDB, so the app renders no data that way; test it in real time (DevTools client or a real browser).
+- 2026-12-04 `get_character` gives each gear piece's slot type, not the slot it is worn in: two worn rings both say `accessory1`. It also has no area or tier, and leaves `refine` out when it is 0.
+- 2026-12-04 The explorer only shows the current job's worn gear, so each job's last snapshot is kept in SQLite; a job never seen shows "No saved gear" until played once.
+- 2026-12-04 The explorer reports Silver *now* only, and `where_did_silver_go` gives no starting balance: net and farm income come from Silver points the server saves at each refresh.
+- 2026-12-04 Fusion and tier-ups give a piece a new serial, so `find_item` on an old serial says "not held" even when the same item is worn.
