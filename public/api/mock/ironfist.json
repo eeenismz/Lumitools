@@ -1,0 +1,39 @@
+{
+  "name": "MockHero",
+  "job": "ironfist",
+  "baseLevel": 92,
+  "jobLevel": 40,
+  "online": true,
+  "area": "starfall",
+  "silver": 98500,
+  "gold": 250,
+  "wornGear": [
+    {"serial": "MK02-0001-A001", "name": "+5 V Cestus", "tier": 5, "slot": "sword", "refine": 5, "worn": true, "location": "worn", "bonuses": {"str": 20, "atk": 35}},
+    {"serial": "MK02-0002-A002", "name": "Hide Bracer", "tier": 2, "slot": "shield", "refine": 2, "worn": true, "location": "worn", "bonuses": {"vit": 5}},
+    {"serial": "MK02-0003-A003", "name": "Monk's Wrap", "tier": 3, "slot": "armor", "refine": 4, "worn": true, "location": "worn", "bonuses": {"vit": 14, "str": 4}},
+    {"serial": "MK02-0004-A004", "name": "Brass Headband", "tier": 2, "slot": "head", "refine": 3, "worn": true, "location": "worn", "bonuses": {"vit": 6}},
+    {"serial": "MK02-0005-A005", "name": "Stone Visage", "tier": 3, "slot": "face", "refine": 3, "worn": true, "location": "worn", "bonuses": {"str": 3, "vit": 4}},
+    {"serial": "MK02-0006-A006", "name": "Herbal Chew", "tier": 2, "slot": "mouth", "refine": 0, "worn": true, "location": "worn", "bonuses": {"vit": 3}},
+    {"serial": "MK02-0007-A007", "name": "Saffron Robe", "tier": 3, "slot": "garment", "refine": 5, "worn": true, "location": "worn", "bonuses": {"vit": 8, "luk": 2}},
+    {"serial": "MK02-0008-A008", "name": "V Boots", "tier": 4, "slot": "shoes", "refine": 4, "worn": true, "location": "worn", "bonuses": {"agi": 8, "vit": 3}},
+    {"serial": "MK02-0009-A009", "name": "Lucky Coin", "tier": 2, "slot": "accessory1", "refine": 0, "worn": true, "location": "worn", "bonuses": {"luk": 6}},
+    {"serial": "MK02-0010-A010", "name": "Bronze Bangle", "tier": 2, "slot": "accessory2", "refine": 1, "worn": true, "location": "worn", "bonuses": {"str": 3}},
+    {"serial": "MK02-0011-A011", "name": "Throwing Dart", "tier": 1, "slot": "ammo", "refine": 0, "worn": true, "location": "worn", "bonuses": {"atk": 4}}
+  ],
+  "inventoryGear": [
+    {"serial": "MK02-0101-B001", "name": "+3 Iron Cestus", "tier": 3, "slot": "sword", "refine": 3, "worn": false, "location": "bag", "bonuses": {"str": 11, "atk": 18}},
+    {"serial": "MK02-0102-B002", "name": "Sandals of Haste", "tier": 3, "slot": "shoes", "refine": 2, "worn": false, "location": "bag", "bonuses": {"agi": 5}},
+    {"serial": "MK02-0103-B003", "name": "Padded Vest", "tier": 2, "slot": "armor", "refine": 1, "worn": false, "location": "bag", "bonuses": {"vit": 7}},
+    {"serial": "MK02-0104-B004", "name": "Tin Ring", "tier": 1, "slot": "accessory2", "refine": 0, "worn": false, "location": "bag", "bonuses": {"str": 1}},
+    {"serial": "MK02-0105-B005", "name": "Hemp Sash", "tier": 1, "slot": "garment", "refine": 0, "worn": false, "location": "bag", "bonuses": {"vit": 2}},
+    {"serial": "MK02-0106-S001", "name": "Leather Cap", "tier": 2, "slot": "head", "refine": 2, "worn": false, "location": "storage", "bonuses": {"vit": 4}},
+    {"serial": "MK02-0107-S002", "name": "Cloth Veil", "tier": 2, "slot": "face", "refine": 1, "worn": false, "location": "storage", "bonuses": {"dex": 2}},
+    {"serial": "MK02-0108-S003", "name": "Silver Locket", "tier": 3, "slot": "accessory1", "refine": 2, "worn": false, "location": "storage", "bonuses": {"luk": 4}}
+  ],
+  "items": [
+    {"id": "ITM-2001", "name": "Mock Tonic", "qty": 18, "location": "bag"},
+    {"id": "ITM-2002", "name": "Mock Herb", "qty": 7, "location": "bag"},
+    {"id": "ITM-2003", "name": "Mock Ore", "qty": 22, "location": "storage"},
+    {"id": "ITM-2004", "name": "Mock Scroll", "qty": 5, "location": "storage"}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "MockHero",
+  "job": "kensei",
+  "baseLevel": 99,
+  "jobLevel": 50,
+  "online": true,
+  "area": "starfall",
+  "silver": 100000,
+  "gold": 250,
+  "wornGear": [
+    {"serial": "MK01-0001-A001", "name": "+7 V Katana", "tier": 5, "slot": "sword", "refine": 7, "worn": true, "location": "worn", "bonuses": {"str": 22, "dex": 9, "atk": 40}},
+    {"serial": "MK01-0002-A002", "name": "Wooden Guard", "tier": 2, "slot": "shield", "refine": 3, "worn": true, "location": "worn", "bonuses": {"vit": 6}},
+    {"serial": "MK01-0003-A003", "name": "Ronin Coat", "tier": 3, "slot": "armor", "refine": 5, "worn": true, "location": "worn", "bonuses": {"str": 8, "vit": 10}},
+    {"serial": "MK01-0004-A004", "name": "Straw Hat", "tier": 2, "slot": "head", "refine": 4, "worn": true, "location": "worn", "bonuses": {"agi": 4, "dex": 2}},
+    {"serial": "MK01-0005-A005", "name": "Mask of Dusk", "tier": 3, "slot": "face", "refine": 2, "worn": true, "location": "worn", "bonuses": {"luk": 3}},
+    {"serial": "MK01-0006-A006", "name": "Silk Scarf", "tier": 2, "slot": "mouth", "refine": 0, "worn": true, "location": "worn", "bonuses": {"dex": 3}},
+    {"serial": "MK01-0007-A007", "name": "Night Cloak", "tier": 3, "slot": "garment", "refine": 6, "worn": true, "location": "worn", "bonuses": {"crit": 4}},
+    {"serial": "MK01-0008-A008", "name": "Tabi of Haze", "tier": 3, "slot": "shoes", "refine": 5, "worn": true, "location": "worn", "bonuses": {"agi": 6}},
+    {"serial": "MK01-0009-A009", "name": "Jade Charm", "tier": 2, "slot": "accessory1", "refine": 0, "worn": true, "location": "worn", "bonuses": {"luk": 5}},
+    {"serial": "MK01-0010-A010", "name": "Iron Ring", "tier": 2, "slot": "accessory2", "refine": 1, "worn": true, "location": "worn", "bonuses": {"str": 2}},
+    {"serial": "MK01-0011-A011", "name": "Throwing Star", "tier": 1, "slot": "ammo", "refine": 0, "worn": true, "location": "worn", "bonuses": {"atk": 5}}
+  ],
+  "inventoryGear": [
+    {"serial": "MK01-0101-B001", "name": "+4 Dark Katana", "tier": 4, "slot": "sword", "refine": 4, "worn": false, "location": "bag", "bonuses": {"str": 14, "atk": 20}},
+    {"serial": "MK01-0102-B002", "name": "Old Gi", "tier": 1, "slot": "armor", "refine": 0, "worn": false, "location": "bag", "bonuses": {"vit": 4}},
+    {"serial": "MK01-0103-B003", "name": "Straw Sandals", "tier": 1, "slot": "shoes", "refine": 1, "worn": false, "location": "bag", "bonuses": {"agi": 2}},
+    {"serial": "MK01-0104-B004", "name": "Plain Haori", "tier": 2, "slot": "garment", "refine": 2, "worn": false, "location": "bag", "bonuses": {"vit": 3}},
+    {"serial": "MK01-0105-B005", "name": "Copper Pendant", "tier": 1, "slot": "accessory1", "refine": 0, "worn": false, "location": "bag", "bonuses": {"luk": 2}},
+    {"serial": "MK01-0106-S001", "name": "Iron Helm", "tier": 3, "slot": "head", "refine": 3, "worn": false, "location": "storage", "bonuses": {"vit": 8}},
+    {"serial": "MK01-0107-S002", "name": "Lacquer Half-Mask", "tier": 2, "slot": "face", "refine": 1, "worn": false, "location": "storage", "bonuses": {"dex": 4}},
+    {"serial": "MK01-0108-S003", "name": "Lamellar Coat", "tier": 4, "slot": "armor", "refine": 2, "worn": false, "location": "storage", "bonuses": {"str": 10, "vit": 12}}
+  ],
+  "items": [
+    {"id": "ITM-1001", "name": "Mock Tonic", "qty": 25, "location": "bag"},
+    {"id": "ITM-1002", "name": "Mock Herb", "qty": 12, "location": "bag"},
+    {"id": "ITM-1003", "name": "Mock Ore", "qty": 40, "location": "storage"},
+    {"id": "ITM-1004", "name": "Mock Scroll", "qty": 3, "location": "storage"}
+  ]
+}

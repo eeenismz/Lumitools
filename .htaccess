@@ -1,0 +1,17 @@
+# LOCAL DEV ONLY (MAMP Apache). Not deployed: build.sh leaves it out, and the server uses nginx rules instead.
+
+# Block the env files (.env, .env.local, ...)
+# (?i): macOS paths are case-insensitive, so .ENV must be blocked too
+<FilesMatch "(?i)^\.env">
+    Require all denied
+</FilesMatch>
+
+# Block private folders. .htaccess cannot use DirectoryMatch, so match the URL path with RedirectMatch 403.
+RedirectMatch 403 (?i)/public/api/(lib|data|mock)(/|$)
+
+# Stop Chrome serving stale html/js/css on local dev (see ~/.claude/STACK.md notes)
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|js|css)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

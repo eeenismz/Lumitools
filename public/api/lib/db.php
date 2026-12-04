@@ -1,0 +1,38 @@
+<?php
+// SQLite access via PDO. The database file lives in public/api/data/ (gitignored).
+// Tables are created on demand, and each job's template is seeded only if its row is missing.
+
+// Returns the shared PDO connection, creating the file and tables on first use.
+function lumi_db() {
+    static $pdo = null;
+    if ($pdo !== null) {
+        return $pdo;
+    }
+
+    // dirname(__DIR__) is public/api, so this is public/api/data/lumitools.sqlite
+    $path = dirname(__DIR__) . '/data/lumitools.sqlite';
+    $pdo = new PDO('sqlite:' . $path);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+    $pdo->exec('CREATE TABLE IF NOT EXISTS gear_tags (
+        serial TEXT PRIMARY KEY,
+        set_name TEXT NOT NULL,
+        note TEXT,
+        updated_at TEXT
+    )');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS templates (
+        job TEXT PRIMARY KEY,
+        json TEXT NOT NULL,
+        updated_at TEXT
+    )');
+
+    // INSERT OR IGNORE keeps any template the user has already edited
+    $templates = require __DIR__ . '/seed-templates.php';
+    $now = gmdate('Y-m-d\TH:i:s\Z');
+    $seed = $pdo->prepare('INSERT OR IGNORE INTO templates (job, json, updated_at) VALUES (?, ?, ?)');
+    foreach ($templates as $job => $template) {
+        $seed->execute(array($job, json_encode($template), $now));
+    }
+    return $pdo;
+}
