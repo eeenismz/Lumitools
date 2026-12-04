@@ -16,8 +16,10 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Desktop layout: 480px column over the game wallpaper with gold edge (>= 600px wide and 500px tall), logo in the left gutter (>= 1000px); phones unchanged; art gitignored and recreated with ./fetch-art.sh; SHELL_VERSION v3
 - Real data provider: DATA_PROVIDER=explorer reads the explorer's public MCP server (get_character), keeps each job's last snapshot in SQLite (5-min cache, stored copy if the explorer is down, 60s back-off after a failure), second worn ring moved to accessory2, tier from the gear name, area hidden; 28 normalizer tests + 29 Build Check tests pass; SHELL_VERSION v4
 
+- v2 screens (design-system/lumitools-v2.md): tabs Home, Gear, Silver, Settings; Home insights (Silver net and derived farm income, biggest cost, refine cost per attempt, upgrade hint, Build Check); Gear search and best spare per slot; one-tap Blood Lord tagging with Undo; gear sheet History and Where-is-it from the explorer; Silver tracker (spend by kind, player in/out, daily trend via cron-silver); Remove token in Settings; SHELL_VERSION v5; tests: normalize 28, insights 17, gearsearch 41, buildcheck 29 pass
+
 ## In Progress
-- Deploy real data: server needs php7.4-curl, DATA_PROVIDER=explorer + CHARACTER_NAME in the env file, then upload dist/ (waiting for Ee)
+- Deploy v2: upload dist/, purge Cloudflare, add CRON_TOKEN to the server env file and create the daily cron-job.org job (README "Daily Silver cron") (waiting for Ee)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)
