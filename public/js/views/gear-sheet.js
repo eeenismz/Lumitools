@@ -59,7 +59,8 @@
     ]));
     body.appendChild(el('p', {
       class: 'muted',
-      text: 'Tier ' + piece.tier + ' · ' + piece.slot + ' · ' + location + (piece.refine > 0 ? ' · Refine +' + piece.refine : '')
+      // tier is null when the gear name has no Roman numeral (real explorer data has no tier field)
+      text: (piece.tier ? 'Tier ' + piece.tier + ' · ' : '') + piece.slot + ' · ' + location + (piece.refine > 0 ? ' · Refine +' + piece.refine : '')
     }));
 
     body.appendChild(el('p', { class: 'label', text: 'Bonuses' }));

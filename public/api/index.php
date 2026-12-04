@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/db.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/providers/DataProvider.php';
 require_once __DIR__ . '/lib/providers/MockProvider.php';
+require_once __DIR__ . '/lib/providers/ExplorerProvider.php';
 
 // All responses are JSON and must never be cached (personal data).
 header('Content-Type: application/json');
@@ -17,12 +18,22 @@ function lumi_respond($code, $data) {
     exit;
 }
 
-// Returns the data source picked by DATA_PROVIDER (only "mock" exists so far).
+// Returns the data source picked by DATA_PROVIDER: "mock" (fictional files) or "explorer" (real data).
+// One instance per request, so the explorer is asked at most once per request.
 function lumi_provider() {
-    if (lumi_env('DATA_PROVIDER', 'mock') === 'mock') {
-        return new MockProvider();
+    static $provider = null;
+    if ($provider !== null) {
+        return $provider;
     }
-    lumi_respond(500, array('error' => 'unknown data provider'));
+    $kind = lumi_env('DATA_PROVIDER', 'mock');
+    if ($kind === 'mock') {
+        $provider = new MockProvider();
+    } elseif ($kind === 'explorer') {
+        $provider = new ExplorerProvider(lumi_env('CHARACTER_NAME', ''));
+    } else {
+        lumi_respond(500, array('error' => 'unknown data provider'));
+    }
+    return $provider;
 }
 
 // A gear serial: uppercase letters, digits and dashes, 4 to 40 characters.
@@ -79,7 +90,12 @@ try {
         if (!in_array($job, $jobs, true)) {
             lumi_respond(400, array('error' => 'unknown job'));
         }
-        lumi_respond(200, $provider->getSnapshot($job));
+        $snapshot = $provider->getSnapshot($job);
+        if ($snapshot === null) {
+            // Not seen on this job yet (the explorer only shows the current job's worn gear)
+            lumi_respond(404, array('error' => 'no data for this job yet', 'code' => 'no_snapshot'));
+        }
+        lumi_respond(200, $snapshot);
     }
 
     if ($route === 'templates') {

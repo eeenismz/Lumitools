@@ -88,7 +88,11 @@
     if (game && game !== job) {
       body.appendChild(el('div', { class: 'banner', role: 'note' }, [
         el('span', { class: 'info', 'aria-hidden': 'true', text: 'i' }),
-        el('p', { text: 'Game shows you on ' + jobName(game) + '; checking your saved ' + jobName(job) + ' gear.' })
+        el('p', {
+          text: 'Game shows you on ' + jobName(game) + '; checking your saved ' + jobName(job) + ' gear' +
+            // takenAt = when this job's gear was last seen (the explorer only shows the current job)
+            (s.takenAt ? ' from ' + L.fullTime(Date.parse(s.takenAt)) : '') + '.'
+        })
       ]));
     }
 

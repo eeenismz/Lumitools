@@ -56,7 +56,13 @@
     getToken: getToken,
     setToken: setToken,
     status: function () { return request('route=status'); },
-    snapshot: function (job) { return request('route=snapshot&job=' + encodeURIComponent(job)); },
+    // Resolves null when the server has no data for that job yet (404): the explorer only shows the current job.
+    snapshot: function (job) {
+      return request('route=snapshot&job=' + encodeURIComponent(job)).catch(function (err) {
+        if (err.status === 404) return null;
+        throw err;
+      });
+    },
     templates: function () { return request('route=templates'); },
     tags: function () { return request('route=tags'); },
     saveTag: function (serial, set, note) {

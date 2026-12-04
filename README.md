@@ -78,6 +78,19 @@ First deploy, in this order. Run the commands on the server. `<app folder>` is t
 
 Later deploys: rebuild with `./build.sh` and upload `dist/` again. When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
 
+## Real data (explorer provider)
+
+With `DATA_PROVIDER=explorer`, the API reads `CHARACTER_NAME` from the Lumivara Explorer's public MCP server (`https://lumivaraonline.com/api/explorer/mcp`, tool `get_character`; the explorer's own "Connect AI" page offers it to any AI client). Notes:
+
+- The server needs PHP's curl extension: `php -m | grep -i curl` (on Ubuntu: `sudo apt install php7.4-curl && sudo systemctl restart php7.4-fpm`).
+- The explorer is asked at most once every 5 minutes; in between, the stored copy in SQLite (`snapshots` table) is served. If the explorer is down, the last stored copy is served.
+- The explorer only shows the worn gear of the job the character is on now. Each job keeps its last seen gear; a job never seen yet shows "No saved gear" until you play it once.
+- The explorer has no area or tier. Area is hidden; tier comes from the Roman numeral in the gear name and is hidden when there is none.
+
+To switch the server: edit `/var/www/private/lumitools.env` with `sudo nano`, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<your character>`. No reload is needed (PHP reads the file on every request).
+
+Test the mapping with `php tests/normalize-test.php` (fictional fixture only).
+
 ## Updating the app
 
 - Whenever a shell file changes (anything in `public/` the service worker precaches), bump `SHELL_VERSION` in `public/sw.js`. Otherwise phones keep serving the old cached files.

@@ -21,6 +21,12 @@ function lumi_db() {
         note TEXT,
         updated_at TEXT
     )');
+    // Latest explorer snapshot per job (ExplorerProvider). json is a CharacterSnapshot.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS snapshots (
+        job TEXT PRIMARY KEY,
+        json TEXT NOT NULL,
+        taken_at TEXT NOT NULL
+    )');
     $pdo->exec('CREATE TABLE IF NOT EXISTS templates (
         job TEXT PRIMARY KEY,
         json TEXT NOT NULL,

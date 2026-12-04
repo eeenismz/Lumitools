@@ -1,0 +1,10 @@
+{"name":"MockHero","classId":"ironfist","level":92,"jobLevel":40,"online":true,"silver":98500,"gold":250,"premiumDays":0,
+ "bag":{"items":[{"item":"mock_tonic","name":"Mock Tonic","quantity":18}],
+  "gear":[
+   {"name":"+5 V Cestus","serial":"AAAA-0001-0001","slot":"sword","refine":5,"worn":true,"bonuses":{"atk":35,"str":20}},
+   {"name":"IV Mock Glasses","serial":"AAAA-0001-0002","slot":"face","worn":true,"bonuses":{}},
+   {"name":"Hide Bracer","serial":"AAAA-0001-0003","slot":"shield","bonuses":{"vit":5}}]},
+ "storage":{"items":[{"item":"mock_ore","name":"Mock Ore","quantity":22}],
+  "gear":[{"name":"Victory Boots","serial":"AAAA-0001-0004","slot":"shoes","bonuses":{"agi":8}}]},
+ "goldTopUps":{"count":0,"gold":0,"latest":[]},
+ "notCounted":"Market listings, auction lots and unopened mail are not part of this view."}

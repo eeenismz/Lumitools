@@ -16,7 +16,7 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Desktop layout: 480px column over the game wallpaper with gold edge (>= 600px wide and 500px tall), logo in the left gutter (>= 1000px); phones unchanged; art gitignored and recreated with ./fetch-art.sh; SHELL_VERSION v3
 
 ## In Progress
-- (nothing)
+- Real data: ExplorerProvider reads the explorer's public MCP server (get_character), per-job snapshot cache in SQLite, SHELL_VERSION v4 (code + tests done locally, QA running)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)

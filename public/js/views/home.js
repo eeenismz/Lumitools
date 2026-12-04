@@ -49,7 +49,8 @@
       ]),
       el('div', { class: 'row silver wrap' }, [
         el('span', { class: 'mono', text: 'Silver ' + L.num(s.silver) }),
-        el('span', { class: 'muted small', text: s.area })
+        // the explorer does not report the map, so area is null with real data
+        s.area ? el('span', { class: 'muted small', text: s.area }) : null
       ]),
       el('p', {
         class: 'synced small muted',
