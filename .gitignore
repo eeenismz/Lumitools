@@ -1,0 +1,38 @@
+# ---- Secrets (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.crt
+secrets/
+credentials*.json
+service-account*.json
+
+# Local-only list of personal terms the pre-commit hook blocks (see SECURITY.md)
+.personal-denylist
+
+# ---- Local data ----
+*.sqlite
+*.db
+*.dump
+dumps/
+data-dumps/
+
+# ---- Build / deploy output ----
+node_modules/
+dist/
+build/
+.vercel/
+.netlify/
+.wrangler/
+coverage/
+
+# ---- Marketing raw customer data (PDPA) ----
+/marketing/raw
+
+# ---- OS / editor / tooling ----
+.DS_Store
+*.log
+.claude/settings.local.json
