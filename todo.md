@@ -8,11 +8,12 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Phase 1 decisions: plain HTML/CSS/JS + PHP/SQLite, hosted at estains-tech.com/apps/lumitools/, spec kept local (gitignored)
 - M1: PHP API (status, snapshot, templates, tags), DataProvider + MockProvider, SQLite tags/templates, local dev deny rules (case-insensitive)
 - M2: installable PWA shell (manifest, service worker, IndexedDB cache, offline banner), Home, Character, Gear sheet with Blood Lord tagging, Settings
+- M3: Build Check rules 1-3 with browser test page (29 tests), build.sh to dist/ with private-file check, README setup and deploy steps
 
 ## In Progress
-- Phase 1 on autopilot: M3 (Build Check test page, build.sh, deploy notes)
+- Phase 1 on autopilot: final review and push
 
 ## Pending
-- Phase 1: Build Check rules 1-3 + seeded Kensei / Iron Fist templates
-- Phase 1: build.sh to copy into dist/, offline + install check on phone
+- Deploy Phase 1 to estains-tech.com/apps/lumitools/ (server env file, api/data/ folder, nginx deny rules; see README)
+- Check install + offline on the phone (iPhone Safari and Android)
 - Later phases (2-5): Silver Tracker, Goal Coach + Push, Discord Digest, Polish

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitools BuildCheck tests</title>
+  <style>
+    /* Dark theme, same palette idea as the app. Plain text list, easy to read in dump-dom too. */
+    body { background: #0c0f1f; color: #e8ebf5; font: 16px/1.4 system-ui, sans-serif; margin: 16px; }
+    #summary { font-size: 20px; font-weight: 700; }
+    #summary.pass { color: #6fd58a; }
+    #summary.fail { color: #ff7b7b; }
+    #results li { margin: 4px 0; }
+    #results li.pass::before { content: "PASS  "; color: #6fd58a; font-weight: 700; }
+    #results li.fail::before { content: "FAIL  "; color: #ff7b7b; font-weight: 700; }
+    #results small { color: #9aa3bf; display: block; }
+  </style>
+</head>
+<body>
+<h1>BuildCheck tests</h1>
+<p id="summary">running...</p>
+<ul id="results"></ul>
+
+<!-- Loads the real module under test. Fixtures below are fictional (MockHero, MK01-... serials). -->
+<script src="../public/js/buildcheck.js"></script>
+<script>
+  'use strict';
+
+  // ---- Tiny test runner ----
+  var passed = 0;
+  var failed = 0;
+  var list = document.getElementById('results');
+
+  // Record one case. Shows its name, and the reason when it fails.
+  function report(name, ok, detail) {
+    if (ok) passed++; else failed++;
+    var li = document.createElement('li');
+    li.className = ok ? 'pass' : 'fail';
+    li.textContent = name;
+    if (!ok && detail) {
+      var small = document.createElement('small');
+      small.textContent = detail;
+      li.appendChild(small);
+    }
+    list.appendChild(li);
+  }
+
+  // Compare with JSON so arrays and objects are checked by value.
+  function eq(name, actual, expected) {
+    var a = JSON.stringify(actual);
+    var e = JSON.stringify(expected);
+    report(name, a === e, 'expected ' + e + ', got ' + a);
+  }
+
+  // Run one case; an exception counts as a failure with its message.
+  function check(name, fn) {
+    try { fn(); } catch (err) { report(name, false, 'threw: ' + err.message); }
+  }
+
+  // Find a result row by its rule id.
+  function byId(results, id) {
+    for (var i = 0; i < results.length; i++) {
+      if (results[i].id === id) return results[i];
+    }
+    return null;
+  }
+
+  // ---- Fixtures (fictional) ----
+  var BL = 'Blood Lord';
+  var BC = window.BuildCheck;
+
+  // A worn piece. bonuses default to none; tag set is looked up by serial in the tags array.
+  function piece(slot, serial, name, bonuses) {
+    return { serial: serial, name: name, tier: 1, slot: slot, refine: 0, worn: true,
+             location: 'worn', bonuses: bonuses || {} };
+  }
+
+  // Full worn set: all six Blood Lord slots filled, plus a sword and some non-armor gear.
+  var SET_SLOTS = ['armor', 'head', 'face', 'mouth', 'garment', 'shoes'];
+  // Serials of the six set pieces, in SET_SLOTS order (matches fullSetWorn).
+  var SET_SERIALS = ['MK01-0002-A002', 'MK01-0003-A003', 'MK01-0004-A004', 'MK01-0005-A005', 'MK01-0006-A006', 'MK01-0007-A007'];
+  function fullSetWorn(sword) {
+    return [
+      piece('sword', 'MK01-0001-A001', sword || '+7 V Katana'),
+      piece('armor', 'MK01-0002-A002', 'MockHero Armor'),
+      piece('head', 'MK01-0003-A003', 'MockHero Helm'),
+      piece('face', 'MK01-0004-A004', 'MockHero Mask'),
+      piece('mouth', 'MK01-0005-A005', 'MockHero Scarf'),
+      piece('garment', 'MK01-0006-A006', 'MockHero Cloak'),
+      piece('shoes', 'MK01-0007-A007', 'MockHero Boots')
+    ];
+  }
+  // Tags for the six set serials, all Blood Lord.
+  function setTags(set) {
+    return SET_SERIALS.map(function (s) {
+      return { serial: s, set: set || BL, note: '', updatedAt: '2026-12-01T00:00:00Z' };
+    });
+  }
+  function snap(worn, inventory) {
+    return { takenAt: '2026-12-01T00:00:00Z', name: 'MockHero', job: 'kensei', baseLevel: 1, jobLevel: 1,
+             online: true, area: 'starfall', silver: 0, gold: 0,
+             wornGear: worn, inventoryGear: inventory || [], items: [] };
+  }
+  // Kensei template: Blood Lord needed, Katana, nothing to avoid.
+  var KENSEI = {
+    job: 'kensei', name: 'Kensei (farming)', statWeights: {}, avoidStats: [],
+    weaponTypes: ['Katana'],
+    setRequirement: { set: BL, pieces: 6, slots: SET_SLOTS }
+  };
+  // Iron Fist template: Cestus, avoid AGI, no set requirement.
+  var IRONFIST = {
+    job: 'ironfist', name: 'Iron Fist (bosses)', statWeights: {}, avoidStats: ['agi'],
+    weaponTypes: ['Cestus'], setRequirement: null
+  };
+
+  // Tag a subset of set slots only, so the count is exactly n.
+  function tagFirst(n, set) {
+    return setTags(set).slice(0, n);
+  }
+
+  // ---- Rule 1: Blood Lord set ----
+  check('rule 1: 0/6 -> fail, lists all six slots', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, []), 'bloodlord');
+    eq('rule 1 0/6 status', r.status, 'fail');
+    eq('rule 1 0/6 reason', r.reason, '0/6, missing: armor, head, face, mouth, garment, shoes');
+  });
+  check('rule 1: 2/6 -> fail', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, tagFirst(2)), 'bloodlord');
+    eq('rule 1 2/6 status', r.status, 'fail');
+    eq('rule 1 2/6 reason', r.reason, '2/6, missing: face, mouth, garment, shoes');
+  });
+  check('rule 1: 3/6 -> warn, reason lists missing slots', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, tagFirst(3)), 'bloodlord');
+    eq('rule 1 3/6 status', r.status, 'warn');
+    eq('rule 1 3/6 reason', r.reason, '3/6, missing: mouth, garment, shoes');
+  });
+  check('rule 1: 5/6 -> warn, reason lists the missing slot', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, tagFirst(5)), 'bloodlord');
+    eq('rule 1 5/6 status', r.status, 'warn');
+    eq('rule 1 5/6 reason', r.reason, '5/6, missing: shoes');
+  });
+  check('rule 1: 6/6 -> ok', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, setTags()), 'bloodlord');
+    eq('rule 1 6/6 status', r.status, 'ok');
+    eq('rule 1 6/6 reason', r.reason, '6/6');
+  });
+  check('rule 1: tags of a different set do not count', function () {
+    var r = byId(BC.run(snap(fullSetWorn()), KENSEI, setTags('Other Set')), 'bloodlord');
+    eq('rule 1 other set status', r.status, 'fail');
+    eq('rule 1 other set reason', r.reason, '0/6, missing: armor, head, face, mouth, garment, shoes');
+  });
+  check('rule 1: non-armor slots do not count', function () {
+    // Sword, shield, accessories and ammo carry the Blood Lord tag; none of the six set slots do.
+    var worn = [
+      piece('sword', 'MK01-0101-A101', '+7 V Katana'),
+      piece('shield', 'MK01-0102-A102', 'MockHero Shield'),
+      piece('accessory1', 'MK01-0103-A103', 'MockHero Ring'),
+      piece('accessory2', 'MK01-0104-A104', 'MockHero Ring 2'),
+      piece('ammo', 'MK01-0105-A105', 'MockHero Arrow')
+    ];
+    var tags = worn.map(function (p) {
+      return { serial: p.serial, set: BL, note: '', updatedAt: '' };
+    });
+    var r = byId(BC.run(snap(worn), KENSEI, tags), 'bloodlord');
+    eq('rule 1 non-armor status', r.status, 'fail');
+    eq('rule 1 non-armor reason', r.reason, '0/6, missing: armor, head, face, mouth, garment, shoes');
+  });
+
+  // ---- Rule 2: weapon ----
+  check('rule 2: weapon match is case-insensitive -> ok', function () {
+    var r = byId(BC.run(snap(fullSetWorn('+7 v KATANA')), KENSEI, []), 'weapon');
+    eq('rule 2 match status', r.status, 'ok');
+  });
+  check('rule 2: wrong weapon -> fail, names what is needed', function () {
+    var s = snap(fullSetWorn('+7 V Katana'));
+    s.job = 'ironfist'; // the job name in the reason comes from the snapshot
+    var r = byId(BC.run(s, IRONFIST, []), 'weapon');
+    eq('rule 2 mismatch status', r.status, 'fail');
+    eq('rule 2 mismatch reason', r.reason, '+7 V Katana worn, Iron Fist needs Cestus');
+  });
+  check('rule 2: wrong weapon for Kensei -> fail', function () {
+    var r = byId(BC.run(snap(fullSetWorn('+5 V Cestus')), KENSEI, []), 'weapon');
+    eq('rule 2 kensei mismatch status', r.status, 'fail');
+    eq('rule 2 kensei mismatch reason', r.reason, '+5 V Cestus worn, Kensei needs Katana');
+  });
+  check('rule 2: no weapon -> fail', function () {
+    var worn = fullSetWorn().filter(function (p) { return p.slot !== 'sword'; });
+    var r = byId(BC.run(snap(worn), KENSEI, []), 'weapon');
+    eq('rule 2 none status', r.status, 'fail');
+    eq('rule 2 none reason', r.reason, 'No weapon worn');
+  });
+
+  // ---- Rule 3: avoided stats ----
+  check('rule 3: avoided stat present -> warn, names stat and piece', function () {
+    var worn = [
+      piece('sword', 'MK01-0201-A201', '+5 V Cestus'),
+      piece('shoes', 'MK01-0202-A202', 'V Boots', { agi: 8 })
+    ];
+    var r = byId(BC.run(snap(worn), IRONFIST, []), 'stats');
+    eq('rule 3 present status', r.status, 'warn');
+    eq('rule 3 present reason', r.reason, 'AGI +8 from V Boots (shoes)');
+  });
+  check('rule 3: avoided stat absent -> ok', function () {
+    var worn = [
+      piece('sword', 'MK01-0203-A203', '+5 V Cestus'),
+      piece('shoes', 'MK01-0204-A204', 'MockHero Boots', { vit: 4 })
+    ];
+    var r = byId(BC.run(snap(worn), IRONFIST, []), 'stats');
+    eq('rule 3 absent status', r.status, 'ok');
+  });
+  check('rule 3: avoided stat summing to zero -> ok', function () {
+    var worn = [
+      piece('sword', 'MK01-0205-A205', '+5 V Cestus'),
+      piece('shoes', 'MK01-0206-A206', 'V Boots', { agi: 5 }),
+      piece('head', 'MK01-0207-A207', 'MockHero Helm', { agi: -5 })
+    ];
+    var r = byId(BC.run(snap(worn), IRONFIST, []), 'stats');
+    eq('rule 3 zero sum status', r.status, 'ok');
+  });
+  check('rule 3: negative-only avoided stat -> ok', function () {
+    var worn = [
+      piece('sword', 'MK01-0208-A208', '+5 V Cestus'),
+      piece('head', 'MK01-0209-A209', 'MockHero Helm', { agi: -3 })
+    ];
+    var r = byId(BC.run(snap(worn), IRONFIST, []), 'stats');
+    eq('rule 3 negative status', r.status, 'ok');
+  });
+
+  // ---- orphanTags ----
+  check('orphanTags: finds a serial in no snapshot, ignores known ones', function () {
+    var s = snap(
+      [piece('sword', 'MK01-0301-A301', '+7 V Katana')],
+      [piece('armor', 'MK01-0302-A302', 'MockHero Spare Armor')]
+    );
+    var tags = [
+      { serial: 'MK01-0301-A301', set: BL, note: '', updatedAt: '' },   // worn: known
+      { serial: 'MK01-0302-A302', set: BL, note: '', updatedAt: '' },   // inventory: known
+      { serial: 'MK01-9999-Z999', set: BL, note: '', updatedAt: '' }    // nowhere: orphan
+    ];
+    var orphans = BC.orphanTags(tags, [s]);
+    eq('orphanTags count', orphans.length, 1);
+    eq('orphanTags serial', orphans[0] && orphans[0].serial, 'MK01-9999-Z999');
+  });
+
+  // ---- statTotals ----
+  check('statTotals: sums worn bonuses, ignores inventory', function () {
+    var s = snap(
+      [
+        piece('sword', 'MK01-0401-A401', '+7 V Katana', { str: 10, agi: 3 }),
+        piece('head', 'MK01-0402-A402', 'MockHero Helm', { str: 5 })
+      ],
+      [piece('armor', 'MK01-0403-A403', 'MockHero Spare Armor', { str: 100 })]
+    );
+    eq('statTotals sums', BC.statTotals(s), { str: 15, agi: 3 });
+  });
+
+  // ---- Summary ----
+  var total = passed + failed;
+  var summary = document.getElementById('summary');
+  summary.textContent = passed + ' passed, ' + failed + ' failed';
+  summary.className = failed === 0 ? 'pass' : 'fail';
+  summary.setAttribute('data-verdict', failed === 0 ? 'PASS' : 'FAIL');
+  document.title = (failed === 0 ? 'PASS' : 'FAIL') + ' - BuildCheck tests (' + total + ')';
+</script>
+</body>
+</html>
