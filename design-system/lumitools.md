@@ -157,3 +157,11 @@ All art stays inside the **maskable safe zone**: centre circle radius 204 (diame
 5. Spark: circle centre (256,256) r 26, fill `#4fe3c8`.
 Check: farthest point is 190+7=197 < 204, so the maskable version is the same drawing. `icon-192.png` is the same art
 downscaled; `icon-512.png` may use the identical file (art already padded), `icon-maskable-512.png` must have step 1 full-bleed.
+
+## Wide screens (>= 600px)
+Phones are unchanged. Below 600px wide, or below 500px tall (landscape phones), the layout is the mobile layout above.
+At `(min-width:600px) and (min-height:500px)` the app is a 480px column (`--col`) centred over a fixed wallpaper
+(`public/img/lv-wallpaper-1024.webp`, darkened by an indigo gradient). The column has a 1px gold hairline (`--frame`)
+and a deep shadow; the tab bar and sheet match the column edges. At `(min-width:1000px)` the logo
+(`public/img/lv-logo-480.webp`) floats in the left gutter with a cyan glow. Both images are CSS backgrounds, so
+phones never request them. The art is gitignored (personal-use licence): create it with `./fetch-art.sh`.

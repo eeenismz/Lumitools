@@ -3,9 +3,11 @@
      otherwise phones keep the old shell (cache-first).
    - Shell requests are served cache-first.
    - Requests to api/ are NEVER cached: they always go to the network, so data is never stale by accident.
+   - Game art under img/ (desktop wallpaper and logo) is NOT precached. On a cache miss it is fetched once and kept
+     in the shell cache (runtime cache), so phones never download it and desktop works offline after the first visit.
    - All paths are relative to this file, so it works under any subfolder (/apps/lumitools/ or local dev). */
 
-var SHELL_VERSION = 'v2';
+var SHELL_VERSION = 'v3';
 var CACHE = 'lumitools-shell-' + SHELL_VERSION;
 var SHELL = [
   './',
@@ -61,7 +63,18 @@ self.addEventListener('fetch', function (event) {
   event.respondWith(
     // ignoreSearch so ?v=... style query strings still hit the precached file.
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      return hit || fetch(req);
+      if (hit) return hit;
+      // Cache miss for game art: fetch it, store a clone in the shell cache, then return it.
+      // Only successful responses are stored.
+      if (url.pathname.indexOf('/img/') !== -1) {
+        return fetch(req).then(function (res) {
+          if (!res.ok) return res;
+          return caches.open(CACHE)
+            .then(function (cache) { return cache.put(req, res.clone()); })
+            .then(function () { return res; });
+        });
+      }
+      return fetch(req);
     })
   );
 });

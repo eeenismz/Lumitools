@@ -17,6 +17,9 @@
   --tap:44px; --tabbar-h:60px;
   --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai",sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace; /* serials, numbers */
+  /* Desktop frame only (>= 600px). Game-site border gold, used for the column hairline. */
+  --frame:rgba(201,152,54,.55);   /* #c99836 at 55% */
+  --col:480px;                    /* app column width on wide screens */
 }
 
 *,*::before,*::after{box-sizing:border-box}
@@ -219,4 +222,55 @@ h1,h2{font-size:var(--fs-lg);font-weight:700}
 /* Reduced motion: no transitions or animations */
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:0s!important;animation:none!important}
+}
+
+/* ---------------------------------------------------------------------------
+   Wide screens: 480px column centred over the game's wallpaper.
+   Breakpoint: 600px wide AND 500px tall.
+   - 600px: phones top out at about 430-520px wide, so portrait phones never match.
+   - min-height 500px: keeps landscape phones (about 390-430px tall) on the exact mobile layout.
+   Art: Lumivara Online wallpaper and logo, free for personal use (wallpaper, profile picture, fan posts);
+   not for commercial use. Personal app only.
+   --------------------------------------------------------------------------- */
+@media (min-width:600px) and (min-height:500px){
+
+  /* Wallpaper: fixed layer behind everything. It lives on html::before because html paints the canvas colour and
+     body (the column) paints above it. A body::before at z-index -1 would be hidden by body's own background.
+     One gradient layer on top of the image darkens it: no backdrop-filter, so no GPU cost and no fallback needed. */
+  html::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(ellipse at 50% 40%,rgba(12,15,31,.30),rgba(12,15,31,.62) 70%),  /* vignette: centre lighter, edges darker */
+      linear-gradient(rgba(12,15,31,.50),rgba(12,15,31,.74)),                          /* even indigo wash */
+      url("../img/lv-wallpaper-1024.webp") center top/cover no-repeat var(--bg);      /* --bg shows while loading */
+  }
+
+  /* The column. Body becomes the 480px panel: solid --bg, so every text/surface contrast is identical to mobile.
+     Gold hairline and shadow are box-shadow, so they add no width and tab bar/sheet line up with the real edge. */
+  body{
+    max-width:var(--col);margin:0 auto;min-height:100vh;min-height:100dvh;
+    box-shadow:0 0 0 1px var(--frame),0 0 80px rgba(5,7,18,.85);
+  }
+
+  /* Fixed bars follow the column: same left and right edges as body (50% is the viewport width minus any scrollbar,
+     the same box body is centred in). Using left/right keeps the sheet's translateY transform untouched. */
+  .tabs,.sheet{left:calc(50% - var(--col) / 2);right:calc(50% - var(--col) / 2)}
+  /* Sticky header already lives inside the column (#app > .top), so it needs no change.
+     Scrim stays full-screen: it dims the art too, which is correct for a modal. */
+  .sheet{border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .tabs{box-shadow:0 0 0 1px var(--frame)}  /* keeps the gold edge continuous down the side */
+}
+
+/* Logo in the left gutter. Only when the gutter is wide enough to hold it (column 480 + 2 x 260 = 1000px).
+   Pure CSS: it is a background image on html::after, so nothing loads below 1000px and the HTML is unchanged.
+   Decorative only (no text, no meaning): nothing for screen readers to miss. */
+@media (min-width:1000px) and (min-height:500px){
+  html::after{
+    content:"";position:fixed;z-index:0;pointer-events:none;
+    top:max(32px,10vh);left:24px;
+    width:calc(50% - var(--col) / 2 - 48px);   /* gutter minus 24px each side */
+    height:clamp(160px,28vh,300px);            /* height caps size: about 411px wide at most */
+    background:url("../img/lv-logo-480.webp") center/contain no-repeat;
+    filter:drop-shadow(0 0 22px rgba(90,226,220,.35)) drop-shadow(0 8px 20px rgba(5,7,18,.7)); /* cyan glow, then ground shadow */
+  }
 }

@@ -44,3 +44,6 @@ coverage/
 
 # ---- Private notes (personal game data, stays local) ----
 lumivara-pwa-spec.md
+
+# ---- Lumivara Online art (personal-use licence, not redistributed here; recreate with ./fetch-art.sh) ----
+public/img/lv-*.webp

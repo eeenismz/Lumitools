@@ -8,6 +8,7 @@ A personal, mobile-first PWA companion for a Lumivara Online character: gear das
 2. Copy the env template: `cp .env.example .env` (never commit `.env`; see [SECURITY.md](SECURITY.md)).
 3. Make a token: `openssl rand -hex 24`, paste it as `APP_ACCESS_TOKEN` in `.env`.
 4. Open the app, go to Settings and paste the same token. The app stores it in local storage only.
+5. Run `./fetch-art.sh` to create the desktop wallpaper and logo (needs `cwebp`: `brew install webp`). The art is gitignored because its licence is personal use only.
 
 ## Tests
 

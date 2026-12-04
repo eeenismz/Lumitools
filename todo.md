@@ -13,11 +13,11 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 
 - Deployed Phase 1 to estains-tech.com/apps/lumitools/: private folders 403, API 401 without token, token accepted in browser
 - Cloudflare Cache Rule for sw.js active: cf-cache-status DYNAMIC, Cache-Control no-cache reaches browsers (checked 2026-12-04)
+- Desktop layout: 480px column over the game wallpaper with gold edge (>= 600px wide and 500px tall), logo in the left gutter (>= 1000px); phones unchanged; art gitignored and recreated with ./fetch-art.sh; SHELL_VERSION v3
 
 ## In Progress
 - (nothing)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)
-- Desktop layout: cap content width (~480px) so it doesn't stretch on wide screens
 - Later phases (2-5): Silver Tracker, Goal Coach + Push, Discord Digest, Polish

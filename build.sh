@@ -27,6 +27,12 @@ rsync -a --delete \
   "$SRC/" "$DST/"
 
 echo "Built $DST/ from $SRC/"
+
+# Warning only (not a failure): the desktop art is gitignored, so a fresh clone has no copy until fetch-art.sh runs.
+if [ ! -f "$SRC/img/lv-wallpaper-1024.webp" ] || [ ! -f "$SRC/img/lv-logo-480.webp" ]; then
+  echo "WARNING: desktop art missing: run ./fetch-art.sh"
+fi
+
 echo "Checking $DST/ for files that must not ship..."
 
 problems=0
