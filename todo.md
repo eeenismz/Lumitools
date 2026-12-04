@@ -14,9 +14,10 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Deployed Phase 1 to estains-tech.com/apps/lumitools/: private folders 403, API 401 without token, token accepted in browser
 - Cloudflare Cache Rule for sw.js active: cf-cache-status DYNAMIC, Cache-Control no-cache reaches browsers (checked 2026-12-04)
 - Desktop layout: 480px column over the game wallpaper with gold edge (>= 600px wide and 500px tall), logo in the left gutter (>= 1000px); phones unchanged; art gitignored and recreated with ./fetch-art.sh; SHELL_VERSION v3
+- Real data provider: DATA_PROVIDER=explorer reads the explorer's public MCP server (get_character), keeps each job's last snapshot in SQLite (5-min cache, stored copy if the explorer is down), second worn ring moved to accessory2, tier from the gear name, area hidden; 28 normalizer tests + 29 Build Check tests pass; SHELL_VERSION v4
 
 ## In Progress
-- Real data: ExplorerProvider reads the explorer's public MCP server (get_character), per-job snapshot cache in SQLite, SHELL_VERSION v4 (code + tests done locally, QA running)
+- Deploy real data: server needs php7.4-curl, DATA_PROVIDER=explorer + CHARACTER_NAME in the env file, then upload dist/ (waiting for Ee)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)
