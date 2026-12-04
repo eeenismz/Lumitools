@@ -24,7 +24,12 @@ function lumi_load_env_file() {
 
     $values = array();
     foreach ($candidates as $file) {
-        if (!is_file($file) || !is_readable($file)) {
+        if (!is_file($file)) {
+            continue;
+        }
+        if (!is_readable($file)) {
+            // The file exists but PHP cannot read it: log it so a permissions mistake is visible (path only, no values)
+            error_log('lumitools: env file exists but is not readable: ' . $file);
             continue;
         }
         $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);

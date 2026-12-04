@@ -142,7 +142,7 @@ try {
         $stmt->execute(array($serial));
         lumi_respond(200, array('ok' => true));
     }
-} catch (Exception $e) {
+} catch (Throwable $e) {
     // Log the real reason on the server, but send the app only a generic message
     error_log('lumitools: ' . $e->getMessage());
     lumi_respond(500, array('error' => 'data error'));

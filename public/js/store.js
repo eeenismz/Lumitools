@@ -14,7 +14,14 @@
     dbPromise = new Promise(function (resolve, reject) {
       var req = indexedDB.open(DB_NAME, 1);
       req.onupgradeneeded = function () { req.result.createObjectStore(STORE); };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        var db = req.result;
+        // The browser can close the connection (storage cleared, private mode ended) or ask us to
+        // release it for an upgrade. Forget the cached promise so the next call reopens the database.
+        db.onclose = function () { dbPromise = null; };
+        db.onversionchange = function () { db.close(); dbPromise = null; };
+        resolve(db);
+      };
       req.onerror = function () { reject(req.error); };
     });
     return dbPromise;
@@ -24,8 +31,17 @@
   function run(mode, fn) {
     return open().then(function (db) {
       return new Promise(function (resolve, reject) {
-        var tx = db.transaction(STORE, mode);
-        var req = fn(tx.objectStore(STORE));
+        var tx;
+        var req;
+        try {
+          tx = db.transaction(STORE, mode);
+          req = fn(tx.objectStore(STORE));
+        } catch (err) {
+          // InvalidStateError means this connection is closing or closed. Forget it so the next call reopens.
+          if (err && err.name === 'InvalidStateError') dbPromise = null;
+          reject(err);
+          return;
+        }
         tx.oncomplete = function () { resolve(req ? req.result : undefined); };
         tx.onerror = function () { reject(tx.error); };
         tx.onabort = function () { reject(tx.error); };

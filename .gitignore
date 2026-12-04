@@ -15,7 +15,12 @@ service-account*.json
 
 # ---- Local data ----
 *.sqlite
+*.sqlite-*
 *.db
+*.db-*
+# Server-side data folder: only the placeholder is tracked
+public/api/data/*
+!public/api/data/.gitkeep
 *.dump
 dumps/
 data-dumps/

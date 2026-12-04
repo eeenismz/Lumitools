@@ -138,6 +138,8 @@
         newTags = without.concat([tag]);
       }
       await window.LumiStore.set('tags', newTags);
+      // Tell any network refresh that started before this save that its tags are out of date.
+      L.state.tagsVersion += 1;
       c.opts.tags = newTags;
       switchEl.setAttribute('aria-checked', on ? 'false' : 'true');
       msgEl.textContent = '';

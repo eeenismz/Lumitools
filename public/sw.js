@@ -5,7 +5,7 @@
    - Requests to api/ are NEVER cached: they always go to the network, so data is never stale by accident.
    - All paths are relative to this file, so it works under any subfolder (/apps/lumitools/ or local dev). */
 
-var SHELL_VERSION = 'v1';
+var SHELL_VERSION = 'v2';
 var CACHE = 'lumitools-shell-' + SHELL_VERSION;
 var SHELL = [
   './',
@@ -29,9 +29,11 @@ var SHELL = [
 self.addEventListener('install', function (event) {
   // Resolve each path against this file's own URL, not the page URL.
   var urls = SHELL.map(function (p) { return new URL(p, self.location.href).href; });
+  // cache: 'reload' skips the HTTP/edge cache, so a new version never stores an old copy of a shell file.
+  var requests = urls.map(function (u) { return new Request(u, { cache: 'reload' }); });
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(urls); })
+      .then(function (cache) { return cache.addAll(requests); })
       .then(function () { return self.skipWaiting(); })
   );
 });

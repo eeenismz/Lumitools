@@ -13,7 +13,9 @@
   var STALE_MS = 60 * 60 * 1000;  // "Last synced" turns warn after 60 min
 
   // Shared state. job = the job selected on the Character screen (null = the game's current job).
-  var state = { route: 'home', job: null, status: null, syncedAt: null, offline: false };
+  // tagsVersion goes up after every tag save (gear-sheet.js), so a network refresh that started before
+  // the save can tell it must not overwrite the newer tags.
+  var state = { route: 'home', job: null, status: null, syncedAt: null, offline: false, tagsVersion: 0 };
 
   // Glyphs drawn in the background colour on top of a coloured circle.
   var GLYPHS = {
@@ -124,7 +126,19 @@
     ]);
   }
 
-  function setBusy(on) { byId('progress').hidden = !on; }
+  // Counts the loads in flight, so an older load finishing cannot hide the progress bar of a newer one.
+  var busyCount = 0;
+  function setBusy(on) {
+    busyCount = Math.max(0, busyCount + (on ? 1 : -1));
+    byId('progress').hidden = busyCount === 0;
+  }
+
+  // Returns the tags to keep. If a tag was saved since this load started (tagsVersion changed), the saved copy
+  // in IndexedDB is newer than the server reply, so use it instead.
+  async function freshestTags(serverTags, startVersion) {
+    if (state.tagsVersion === startVersion) return serverTags;
+    return (await window.LumiStore.get('tags')) || serverTags;
+  }
 
   function setOffline(on, syncedAt) {
     state.offline = !!on; // read by the gear sheet to disable tag saves
@@ -182,6 +196,7 @@
     }
 
     setBusy(true);
+    var tagsAt = state.tagsVersion; // tag saves that happen during this load are detected below
     try {
       var st = await api.status();
       var want = job || st.currentJob;
@@ -193,7 +208,7 @@
       var snaps = {};
       JOBS.forEach(function (j, i) { snaps[j] = results[i]; });
       var templates = results[JOBS.length];
-      var tags = results[JOBS.length + 1];
+      var tags = await freshestTags(results[JOBS.length + 1], tagsAt);
       var now = Date.now();
 
       data = {
@@ -201,16 +216,22 @@
         templates: templates, tags: tags, syncedAt: now, source: 'network', error: null, needToken: false
       };
 
-      // Save for the next offline start. Each write is awaited so a failure stops the save early.
+      // Save for the next offline start. Store.set never throws (a failed write resolves to undefined),
+      // so every write runs; the cache is best effort.
       await Store.set('status', st);
       for (var i = 0; i < JOBS.length; i++) await Store.set('snap:' + JOBS[i], snaps[JOBS[i]]);
       await Store.set('templates', templates);
+      // Check again right before the tags write: a save during the writes above must not be overwritten.
+      tags = await freshestTags(tags, tagsAt);
+      data.tags = tags;
       await Store.set('tags', tags);
       await Store.set('syncedAt', now);
 
       state.status = st;
       state.syncedAt = now;
       setOffline(false);
+      // A save may have finished while the writes ran: show the newest tags, not the server copy.
+      data.tags = await freshestTags(data.tags, tagsAt);
       onData(data);
     } catch (err) {
       data.error = err;
