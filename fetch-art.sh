@@ -21,8 +21,8 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$OUT"
-curl -fsSL -o "$TMP/wallpaper.jpg" "$BASE/lumivara-wallpaper-aurelia-1672x941.jpg"
-curl -fsSL -o "$TMP/logo.png" "$BASE/lumivara-logo-transparent-1387x1011.png"
+curl -fsSL --proto "=https" --max-time 60 -o "$TMP/wallpaper.jpg" "$BASE/lumivara-wallpaper-aurelia-1672x941.jpg"
+curl -fsSL --proto "=https" --max-time 60 -o "$TMP/logo.png" "$BASE/lumivara-logo-transparent-1387x1011.png"
 
 # Wallpaper: low quality on purpose. It sits under a dark overlay and is upscaled on 1920 screens,
 # where blur reads as depth. -sns/-f keep the pixel-art edges from smearing.

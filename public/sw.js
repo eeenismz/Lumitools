@@ -64,14 +64,20 @@ self.addEventListener('fetch', function (event) {
     // ignoreSearch so ?v=... style query strings still hit the precached file.
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
-      // Cache miss for game art: fetch it, store a clone in the shell cache, then return it.
-      // Only successful responses are stored.
+      // Cache miss for game art: return it at once and store a copy in the shell cache on the side.
+      // Only full 200 responses are stored (cache.put throws on 206 partial content). A failed store
+      // (quota, etc.) is ignored, so it can never break the image itself.
+      // The art is cache-first: if it changes (re-run of fetch-art.sh), bump SHELL_VERSION.
       if (url.pathname.indexOf('/img/') !== -1) {
         return fetch(req).then(function (res) {
-          if (!res.ok) return res;
-          return caches.open(CACHE)
-            .then(function (cache) { return cache.put(req, res.clone()); })
-            .then(function () { return res; });
+          if (res.status !== 200) return res;
+          var copy = res.clone();
+          event.waitUntil(
+            caches.open(CACHE)
+              .then(function (cache) { return cache.put(req, copy); })
+              .catch(function () {})
+          );
+          return res;
         });
       }
       return fetch(req);
