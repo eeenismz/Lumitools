@@ -1,6 +1,8 @@
 # Lumitools
 
-A personal, mobile-first PWA companion for a Lumivara Online character: gear dashboard and build check, Silver tracker, goal coach and Discord digest.
+A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, and each piece's location and trade history. Goal coach and Discord digest are planned.
+
+Screens: **Home** (insights), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Settings** (token, data source).
 
 ## Local dev
 
@@ -8,11 +10,15 @@ A personal, mobile-first PWA companion for a Lumivara Online character: gear das
 2. Copy the env template: `cp .env.example .env` (never commit `.env`; see [SECURITY.md](SECURITY.md)).
 3. Make a token: `openssl rand -hex 24`, paste it as `APP_ACCESS_TOKEN` in `.env`.
 4. Open the app, go to Settings and paste the same token. The app stores it in local storage only.
-5. Run `./fetch-art.sh` to create the desktop wallpaper and logo (needs `cwebp`: `brew install webp`). The art is gitignored because its licence is personal use only. Run it before `./build.sh`, or `dist/` ships without the art (the desktop layout then shows a plain background).
+5. The app starts on fictional mock data. For real data, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<character>` in `.env` (see "Real data" below).
+6. Run `./fetch-art.sh` to create the desktop wallpaper and logo (needs `cwebp`: `brew install webp`). The art is gitignored because its licence is personal use only. Run it before `./build.sh`, or `dist/` ships without the art (the desktop layout then shows a plain background).
 
 ## Tests
 
-Open http://localhost:8888/workplaces/lumitools/tests/buildcheck.html. The page shows `N passed, M failed`. The tests use fictional fixtures only.
+All tests use fictional data only.
+
+- Browser: open `tests/buildcheck.html` and `tests/gearsearch.html` under http://localhost:8888/workplaces/lumitools/. Each shows `N passed, M failed`.
+- PHP: `php tests/normalize-test.php` (explorer → snapshot mapping) and `php tests/insights-test.php` (gear info, Silver window, daily farm).
 
 ## Build
 
@@ -49,8 +55,8 @@ First deploy, in this order. Run the commands on the server. `<app folder>` is t
 
    TOKEN=$(openssl rand -hex 24)
    sudo tee /var/www/private/lumitools.env >/dev/null <<EOF
-   DATA_PROVIDER=mock
-   CHARACTER_NAME=MockHero
+   DATA_PROVIDER=explorer
+   CHARACTER_NAME=<your character>
    APP_ACCESS_TOKEN=$TOKEN
    EOF
    sudo chown root:www-data /var/www/private/lumitools.env
@@ -58,7 +64,7 @@ First deploy, in this order. Run the commands on the server. `<app folder>` is t
    echo "Token for the app's Settings: $TOKEN"; unset TOKEN
    ```
 
-   Use a different token from local dev. The API returns 500 ("server not configured") if the token is missing, shorter than 24 characters, or still `change-me`.
+   Then add `CRON_TOKEN` as described in "Daily Silver cron" below. Use a different token from local dev. The API returns 500 ("server not configured") if the token is missing, shorter than 24 characters, or still `change-me`.
 
 3. **Upload** the contents of `dist/` (not the folder itself) into `<app folder>`.
 
@@ -76,7 +82,7 @@ First deploy, in this order. Run the commands on the server. `<app folder>` is t
    - `api/index.php?route=status` without a token → 401 (500 means the env file is wrong)
    - `curl -sI .../sw.js` → `cf-cache-status` is `BYPASS` or `DYNAMIC`, not `HIT`
 
-Later deploys: rebuild with `./build.sh` and upload `dist/` again. When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
+Later deploys: rebuild with `./build.sh`, upload `dist/` again and purge Cloudflare. An FTP upload never deletes files, so remove any file that is no longer in `dist/` from the server by hand (v2 dropped `js/views/character.js`). When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
 
 ## Real data (explorer provider)
 
