@@ -151,6 +151,14 @@ try {
         $win = lumi_silver_window($w, 24);
         $day = (new DateTime('now', new DateTimeZone('Asia/Bangkok')))->format('Y-m-d');
         $now = gmdate('Y-m-d\TH:i:s\Z');
+        // The farm formula assumes 24 h between rows: a second run on the same day (a manual test, a
+        // retry) would replace the row with a different window, so it is refused.
+        $prev = lumi_db()->prepare('SELECT recorded_at FROM silver_days WHERE day = ?');
+        $prev->execute(array($day));
+        $prevAt = $prev->fetchColumn();
+        if ($prevAt !== false && time() - strtotime($prevAt) < 20 * 3600) {
+            lumi_respond(200, array('ok' => true, 'day' => $day, 'skipped' => 'already recorded today'));
+        }
         $stmt = lumi_db()->prepare('INSERT OR REPLACE INTO silver_days
             (day, silver_end, paid, by_kind, sent, received, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
         $stmt->execute(array($day, (int) $win['silverNow'], $win['paidTotal'], json_encode($win['byKind']),

@@ -59,6 +59,8 @@ function lumi_explorer_cached($tool, $args, $ttl) {
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $save = $pdo->prepare('INSERT OR REPLACE INTO explorer_cache (cache_key, json, fetched_at) VALUES (?, ?, ?)');
     $save->execute(array($key, json_encode($data), $now));
+    // Keep the table small: replies older than 7 days are never served anyway
+    $pdo->prepare('DELETE FROM explorer_cache WHERE fetched_at < ?')->execute(array(gmdate('Y-m-d\\TH:i:s\\Z', time() - 7 * 86400)));
     return array('data' => $data, 'fetchedAt' => $now, 'stale' => false);
 }
 

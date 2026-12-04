@@ -312,7 +312,14 @@
       } catch (err) {
         error = err;
       }
-      if (added.length) await commitTags(tags);
+      // Merge into the newest list, not the copy taken at the start: a background refresh or a sheet
+      // edit may have replaced last.tags while the POSTs ran.
+      if (added.length) {
+        var newTags = tags.filter(function (t) { return added.indexOf(t.serial) !== -1; });
+        await commitTags((last.tags || []).filter(function (t) {
+          return added.indexOf(t.serial) === -1;
+        }).concat(newTags));
+      }
       busy = false;
 
       var text;
@@ -364,7 +371,9 @@
         var left = u.serials.slice(removed);
         undo = { serials: left, text: u.text, timer: setTimeout(expireUndo, UNDO_MS) };
       }
-      await commitTags(tags);
+      // Remove only what was deleted, from the newest list (see tagAll)
+      var gone = u.serials.slice(0, removed);
+      await commitTags((last.tags || []).filter(function (t) { return gone.indexOf(t.serial) === -1; }));
       busy = false;
       L.announce(error
         ? 'Undo stopped after ' + removed + ' tags: ' + L.errorText(error)

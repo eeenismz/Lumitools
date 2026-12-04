@@ -93,8 +93,8 @@ With `DATA_PROVIDER=explorer`, the API reads `CHARACTER_NAME` from the Lumivara 
 ### Daily Silver cron (for the 7–30 day trend)
 
 1. Make a token on the server and add it to the env file: `echo "CRON_TOKEN=$(openssl rand -hex 24)" | sudo tee -a /var/www/private/lumitools.env >/dev/null`, then `sudo grep CRON_TOKEN /var/www/private/lumitools.env` to copy it.
-2. In cron-job.org, create a job: URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-silver`, method GET, every day at 00:05 (Asia/Bangkok), header `X-Cron-Token: <the token>`.
-3. Run it once with "Test run": the reply is `{"ok":true,"day":"YYYY-MM-DD"}`. Each run saves the 24 h before it under that Thailand date; farm income per day appears from the second day.
+2. In cron-job.org, create a job: URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-silver`, method GET, once a day at 23:55 (Asia/Bangkok; the run is saved under that date, so don't schedule it just after midnight), header `X-Cron-Token: <the token>`.
+3. Run it once with "Test run": the reply is `{"ok":true,"day":"YYYY-MM-DD"}`. Each run saves the 24 h before it under that Thailand date; farm income per day appears from the second day. A second run on the same date is skipped (`"skipped"` in the reply), because farm income assumes 24 h between rows. The cron token must differ from the app token.
 
 To switch the server: edit `/var/www/private/lumitools.env` with `sudo nano`, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<your character>`. No reload is needed (PHP reads the file on every request).
 

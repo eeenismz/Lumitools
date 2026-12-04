@@ -7,7 +7,9 @@
 function lumi_require_token($envKey = 'APP_ACCESS_TOKEN', $header = 'HTTP_X_APP_TOKEN') {
     $expected = lumi_env($envKey, '');
     // Empty, the placeholder from .env.example, or shorter than 24 characters counts as "not configured".
-    if ($expected === '' || $expected === 'change-me' || strlen($expected) < 24) {
+    // The cron token must differ from the app token, or the cron URL's header would unlock the whole app
+    $sameAsApp = $envKey !== 'APP_ACCESS_TOKEN' && $expected === lumi_env('APP_ACCESS_TOKEN', '');
+    if ($expected === '' || $expected === 'change-me' || strlen($expected) < 24 || $sameAsApp) {
         lumi_respond(500, array('error' => 'server not configured'));
     }
     $given = isset($_SERVER[$header]) ? $_SERVER[$header] : '';
