@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitools GearSearch tests</title>
+  <style>
+    /* Same look as buildcheck.html: plain text list, readable in --dump-dom too. */
+    body { background: #0c0f1f; color: #e8ebf5; font: 16px/1.4 system-ui, sans-serif; margin: 16px; }
+    #summary { font-size: 20px; font-weight: 700; }
+    #summary.pass { color: #6fd58a; }
+    #summary.fail { color: #ff7b7b; }
+    #results li { margin: 4px 0; }
+    #results li.pass::before { content: "PASS  "; color: #6fd58a; font-weight: 700; }
+    #results li.fail::before { content: "FAIL  "; color: #ff7b7b; font-weight: 700; }
+    #results small { color: #9aa3bf; display: block; }
+  </style>
+</head>
+<body>
+<h1>GearSearch tests</h1>
+<p id="summary">running...</p>
+<ul id="results"></ul>
+
+<!-- Loads the real module under test. Fixtures below are fictional (MockHero, MK03-... serials). -->
+<script src="../public/js/gearsearch.js"></script>
+<script>
+  'use strict';
+
+  // ---- Tiny test runner ----
+  var passed = 0;
+  var failed = 0;
+  var list = document.getElementById('results');
+
+  // Record one case. Shows its name, and the reason when it fails.
+  function report(name, ok, detail) {
+    if (ok) passed++; else failed++;
+    var li = document.createElement('li');
+    li.className = ok ? 'pass' : 'fail';
+    li.textContent = name;
+    if (!ok && detail) {
+      var small = document.createElement('small');
+      small.textContent = detail;
+      li.appendChild(small);
+    }
+    list.appendChild(li);
+  }
+
+  // Compare with JSON so arrays and objects are checked by value.
+  function eq(name, actual, expected) {
+    var a = JSON.stringify(actual);
+    var e = JSON.stringify(expected);
+    report(name, a === e, 'expected ' + e + ', got ' + a);
+  }
+
+  // Run one case; an exception counts as a failure with its message.
+  function check(name, fn) {
+    try { fn(); } catch (err) { report(name, false, 'threw: ' + err.message); }
+  }
+
+  // Names of an array of pieces, for compact comparisons.
+  function names(pieces) {
+    return pieces.map(function (p) { return p.name; });
+  }
+
+  var GS = window.GearSearch;
+
+  // ---- Fixtures (fictional) ----
+  // Pieces follow the CharacterSnapshot shape. Tier null = gear name with no Roman numeral.
+  function piece(serial, name, slot, tier, location, bonuses, refine) {
+    return {
+      serial: serial, name: name, tier: tier, slot: slot, refine: refine || 0,
+      worn: location === 'worn', location: location, bonuses: bonuses || {}
+    };
+  }
+
+  var A = piece('MK03-0001-A001', 'Iron Katana', 'sword', 3, 'worn', { atk: 20, str: 5 }, 2);
+  var B = piece('MK03-0002-B002', 'Steel Katana', 'sword', 5, 'bag', { atk: 30 });
+  var C = piece('MK03-0003-B003', 'Tin Mail', 'armor', null, 'storage', { def: 12 });
+  var D = piece('MK03-0004-B004', 'Ash Tunic', 'armor', 3, 'bag', { def: 12 }, 1);
+  var E = piece('MK03-0005-B005', 'Ring of Dawn', 'accessory1', null, 'bag', { luk: 4 });
+  var F = piece('MK03-0006-B006', 'Ring of Dusk', 'accessory2', 2, 'bag', { luk: 6 });
+  var G = piece('MK03-0007-A007', 'Lucky Coin', 'accessory1', 2, 'worn', { luk: 9 });
+  var H1 = piece('MK03-0008-A008', 'Plain Cap', 'head', 1, 'worn', { def: 12 });
+  var H2 = piece('MK03-0009-B009', 'Old Cap', 'head', 1, 'bag', { def: 12 });
+
+  var ALL = [A, B, C, D, E, F, G, H1, H2];
+
+  // Snapshot: worn gear (sword, accessory1, head) and spares in bag and storage.
+  var SNAP = {
+    job: 'ironfist',
+    wornGear: [A, G, H1],
+    inventoryGear: [B, C, D, E, F, H2]
+  };
+
+  var SLOT_ORDER = ['head', 'face', 'mouth', 'sword', 'armor', 'shield', 'garment', 'shoes', 'ammo', 'accessory1', 'accessory2'];
+
+  // ---- filter ----
+  check('filter: no options returns every piece, null tier included', function () {
+    eq('count', GS.filter(ALL, {}).length, ALL.length);
+    eq('null-tier piece kept', GS.filter(ALL, { tier: 'all' }).indexOf(C) !== -1, true);
+  });
+
+  check('filter: text is case-insensitive and matches part of the name', function () {
+    eq('katana', names(GS.filter(ALL, { text: 'KATANA' })), ['Iron Katana', 'Steel Katana']);
+  });
+
+  check('filter: slot restricts to one slot', function () {
+    eq('armor', names(GS.filter(ALL, { slot: 'armor' })), ['Tin Mail', 'Ash Tunic']);
+  });
+
+  check('filter: tier number matches; null tier never matches a tier filter', function () {
+    eq('tier 3 (string)', names(GS.filter(ALL, { tier: '3' })), ['Iron Katana', 'Ash Tunic']);
+    eq('tier 1', names(GS.filter(ALL, { tier: 1 })), ['Plain Cap', 'Old Cap']);
+  });
+
+  check('filter: location worn, bag and storage', function () {
+    eq('worn', names(GS.filter(ALL, { location: 'worn' })), ['Iron Katana', 'Lucky Coin', 'Plain Cap']);
+    eq('storage', names(GS.filter(ALL, { location: 'storage' })), ['Tin Mail']);
+    eq('bag count', GS.filter(ALL, { location: 'bag' }).length, 5);
+  });
+
+  check('filter: combined text + location + slot', function () {
+    eq('ring in bag, accessory2 only', names(GS.filter(ALL, { text: 'ring', location: 'bag', slot: 'accessory2' })), ['Ring of Dusk']);
+  });
+
+  check('filter: empty or null input gives an empty list', function () {
+    eq('empty array', GS.filter([], { text: 'x' }), []);
+    eq('null input', GS.filter(null, {}), []);
+  });
+
+  check('filter: does not change the input array', function () {
+    var copy = ALL.slice();
+    GS.filter(ALL, { slot: 'sword', tier: 3 });
+    eq('input unchanged', ALL, copy);
+  });
+
+  // ---- sortByStat ----
+  check('sortByStat: biggest bonus first', function () {
+    eq('sword by atk', names(GS.sortByStat([A, B], 'atk')), ['Steel Katana', 'Iron Katana']);
+  });
+
+  check('sortByStat: ties break by name', function () {
+    // Tin Mail and Ash Tunic both have DEF 12; Ash Tunic comes first by name.
+    eq('armor by def', names(GS.sortByStat([C, D], 'def')), ['Ash Tunic', 'Tin Mail']);
+  });
+
+  check('sortByStat: missing stat counts as 0 and keeps every piece', function () {
+    var sorted = GS.sortByStat(ALL, 'str');
+    eq('first is the only str piece', sorted[0].name, 'Iron Katana');
+    eq('length kept', sorted.length, ALL.length);
+  });
+
+  check('sortByStat: returns a new array, input order untouched', function () {
+    var before = names(ALL);
+    GS.sortByStat(ALL, 'atk');
+    eq('input order', names(ALL), before);
+  });
+
+  // ---- bestSpare ----
+  check('bestSpare: one entry per slot, in paper-doll order', function () {
+    var rows = GS.bestSpare(SNAP, 'atk');
+    eq('slot order', rows.map(function (r) { return r.slot; }), SLOT_ORDER);
+  });
+
+  check('bestSpare: sword upgrade is the spare with the bigger bonus', function () {
+    var sword = GS.bestSpare(SNAP, 'atk')[3];
+    eq('sword worn', sword.worn && sword.worn.name, 'Iron Katana');
+    eq('sword best', sword.best && sword.best.name, 'Steel Katana');
+    eq('sword delta', sword.delta, 10);
+  });
+
+  check('bestSpare: empty slot (no worn piece) gives the full spare bonus', function () {
+    var armor = GS.bestSpare(SNAP, 'def')[4];
+    eq('armor worn', armor.worn, null);
+    eq('armor best', armor.best && armor.best.name, 'Ash Tunic');
+    eq('armor delta', armor.delta, 12);
+  });
+
+  check('bestSpare: accessory1 and accessory2 are separate slots', function () {
+    var rows = GS.bestSpare(SNAP, 'luk');
+    var acc1 = rows[9];
+    var acc2 = rows[10];
+    // Ring of Dusk (accessory2, luk 6) must not be a spare for accessory1 even though it is bigger.
+    eq('acc1 best ignores accessory2 spares', acc1.best && acc1.best.name, 'Ring of Dawn');
+    eq('acc1 worn', acc1.worn && acc1.worn.name, 'Lucky Coin');
+    eq('acc1 delta (worn is better)', acc1.delta, -5);
+    eq('acc2 best', acc2.best && acc2.best.name, 'Ring of Dusk');
+    eq('acc2 worn empty', acc2.worn, null);
+    eq('acc2 delta', acc2.delta, 6);
+  });
+
+  check('bestSpare: worn piece equal to the spare gives delta 0', function () {
+    var head = GS.bestSpare(SNAP, 'def')[0];
+    eq('head best', head.best && head.best.name, 'Old Cap');
+    eq('head delta is 0 (same)', head.delta, 0);
+  });
+
+  check('bestSpare: null tier pieces are still considered', function () {
+    // Only Tin Mail (tier null) is in the bag, so it must still be picked as the armor spare.
+    var rows = GS.bestSpare({ wornGear: [], inventoryGear: [C] }, 'def');
+    eq('Tin Mail (null tier) is the armor spare', rows[4].best && rows[4].best.name, 'Tin Mail');
+    eq('null tier delta', rows[4].delta, 12);
+  });
+
+  check('bestSpare: empty snapshot gives 11 empty entries', function () {
+    var rows = GS.bestSpare({ wornGear: [], inventoryGear: [] }, 'atk');
+    eq('length', rows.length, 11);
+    eq('no best anywhere', rows.every(function (r) { return r.best === null && r.delta === null; }), true);
+  });
+
+  check('bestSpare: null snapshot and missing inventoryGear do not throw', function () {
+    var rows = GS.bestSpare(null, 'atk');
+    eq('null snapshot length', rows.length, 11);
+    eq('null snapshot no worn', rows.every(function (r) { return r.worn === null; }), true);
+    var noInv = GS.bestSpare({ wornGear: [A] }, 'atk');
+    eq('no inventory: best null', noInv[3].best, null);
+    eq('no inventory: worn kept', noInv[3].worn && noInv[3].worn.name, 'Iron Katana');
+  });
+
+  // ---- Summary ----
+  var total = passed + failed;
+  var summary = document.getElementById('summary');
+  summary.textContent = passed + ' passed, ' + failed + ' failed';
+  summary.className = failed === 0 ? 'pass' : 'fail';
+  summary.setAttribute('data-verdict', failed === 0 ? 'PASS' : 'FAIL');
+  document.title = (failed === 0 ? 'PASS' : 'FAIL') + ' - GearSearch tests (' + total + ')';
+</script>
+</body>
+</html>

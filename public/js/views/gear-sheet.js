@@ -1,4 +1,4 @@
-/* Gear bottom sheet: piece details, Blood Lord tag toggle, "not available" rows.
+/* Gear bottom sheet: piece details, Blood Lord tag toggle, where it is and its history (gear-info).
    window.LumiGearSheet.open(opener, piece, opts), opts = {tags, onChange(newTags)}.
    The opener is passed in and refocused on close (iPhone Safari does not focus buttons on tap).
    If the opener was re-rendered away, focus goes to the same slot by its data-slot. */
@@ -34,12 +34,9 @@
     return '';
   }
 
-  function infoRow(label, value) {
-    return el('div', { class: 'kv' }, [
-      el('span', { text: label }),
-      el('span', { class: 'muted small', text: value })
-    ]);
-  }
+  var infoCache = Object.create(null); // serial -> gear-info reply (memory only, for this session)
+  var whereBox = null;                 // "Where is it" section body
+  var historyBox = null;               // "History" section body
 
   function open(opener, piece, opts) {
     current = { opener: opener, piece: piece, opts: opts || {} };
@@ -92,13 +89,116 @@
     msgEl = el('p', { id: 'sheet-msg', class: 'small', text: '' });
     body.appendChild(msgEl);
 
-    body.appendChild(infoRow('History', 'Not available with mock data'));
-    body.appendChild(infoRow('Where is it', 'Not available with mock data'));
+    // Where + history come from the explorer (gear-info). The snapshot's location shows at once; the server's
+    // answer replaces it when it arrives. Replies are kept per serial for the session.
+    whereBox = el('div', { class: 'stack' });
+    historyBox = el('div', { class: 'stack' });
+    body.appendChild(el('h3', { class: 'label', text: 'Where is it' }));
+    body.appendChild(whereBox);
+    body.appendChild(el('h3', { class: 'label', text: 'History' }));
+    body.appendChild(historyBox);
+    drawWhere(piece, null);
+    drawHistory(null);
 
     sheetEl.classList.add('is-open');
     scrimEl.classList.add('is-open');
     byId('app').inert = true; // page behind is not reachable while the sheet is open
     title.focus();            // focus the h2, never an input (keyboard would shift the iPhone layout)
+    loadInfo(piece);
+  }
+
+  // Where it is now. info = gear-info reply, or null to use the snapshot's own location.
+  function drawWhere(piece, info) {
+    whereBox.textContent = '';
+    var place = info ? info.where : (piece.worn ? 'worn' : piece.location);
+    var text = {
+      worn: 'Worn now', bag: 'In your bag now', storage: 'In storage now'
+    }[place] || (info ? 'Not held any more' : 'Location unknown');
+    whereBox.appendChild(el('p', { class: 'mono', text: text }));
+    // Left-the-bag events from the last 3 days, newest first.
+    if (info && info.left && info.left.length) {
+      var cutoff = Date.now() - 3 * 86400000;
+      var recent = info.left.filter(function (e) { return Date.parse(e.at) >= cutoff; })
+        .sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); });
+      if (recent.length) {
+        whereBox.appendChild(el('ul', { class: 'timeline' }, recent.map(function (e) {
+          return el('li', null, [
+            el('time', { text: window.Lumi.dayTime(e.at) }),
+            el('span', { text: 'Left the bag' + (e.to ? ' to ' + e.to : '') })
+          ]);
+        })));
+      }
+    }
+  }
+
+  // History section. state: null (not loaded), {loading}, {err}, or the gear-info reply.
+  function drawHistory(state) {
+    historyBox.textContent = '';
+    var L = window.Lumi;
+    if (!state) {
+      historyBox.appendChild(el('div', { class: 'skel', style: 'height:48px' }));
+      historyBox.appendChild(el('div', { class: 'skel', style: 'height:48px' }));
+      return;
+    }
+    if (state.err) {
+      var e = state.err;
+      var text = e.kind === 'network'
+        ? 'History needs a connection.'
+        : (e.kind === 'auth' || !window.LumiApi.getToken())
+          ? 'Add your access token in Settings to see history.'
+          : L.dataErrorText(e, 'history');
+      historyBox.appendChild(el('p', { class: 'muted', text: text }));
+      if (e.kind !== 'network' && e.code !== 'needs_explorer' && e.kind !== 'auth') {
+        historyBox.appendChild(el('button', {
+          type: 'button', class: 'btn btn--block', text: 'Try again',
+          on: { click: function () { if (current) loadInfo(current.piece, true); } }
+        }));
+      }
+      return;
+    }
+    var events = state.history || [];
+    if (!events.length) {
+      historyBox.appendChild(el('p', { class: 'muted', text: 'No sales or trades recorded for this serial.' }));
+      return;
+    }
+    historyBox.appendChild(el('ul', { class: 'timeline' }, events.map(function (ev) {
+      return el('li', null, [
+        el('time', { text: L.dayTime(ev.at) }),
+        el('span', { text: L.kindLabel(ev.how) }),
+        ev.silver !== null && ev.silver !== undefined
+          ? el('span', { class: 'mono', text: L.num(ev.silver) + ' silver' })
+          : el('span', { class: 'muted small', text: 'no silver' }),
+        el('span', { class: 'who', text: (ev.from || '—') + ' → ' + (ev.to || '—') })
+      ]);
+    })));
+  }
+
+  // Fetches gear-info for the open piece. Cached per serial (memory only, gone on reload).
+  async function loadInfo(piece, force) {
+    var serial = piece.serial;
+    var L = window.Lumi;
+    if (!force && infoCache[serial]) {
+      drawWhere(piece, infoCache[serial]);
+      drawHistory(infoCache[serial]);
+      return;
+    }
+    if (!window.LumiApi.getToken()) { drawHistory({ err: { kind: 'auth' } }); return; }
+    if (!navigator.onLine || L.state.offline) { drawHistory({ err: { kind: 'network' } }); return; }
+    drawHistory(null);
+    try {
+      var info = await window.LumiApi.gearInfo(serial);
+      infoCache[serial] = info;
+      // Only draw if the sheet still shows this piece.
+      if (current && current.piece.serial === serial) {
+        drawWhere(piece, info);
+        drawHistory(info);
+        L.announce('History loaded, ' + (info.history || []).length + ' events');
+      }
+    } catch (err) {
+      if (current && current.piece.serial === serial) {
+        drawHistory({ err: err });
+      }
+    }
   }
 
   function close() {

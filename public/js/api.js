@@ -47,7 +47,10 @@
             return body;
           }
           var kind = res.status === 401 ? 'auth' : (res.status === 500 ? 'server' : 'http');
-          throw fail(kind, (body && body.error) || ('HTTP ' + res.status), res.status);
+          var err = fail(kind, (body && body.error) || ('HTTP ' + res.status), res.status);
+          // Keep the server's code (for example needs_explorer on mock data) so screens can show a specific state.
+          if (body && body.code) err.code = body.code;
+          throw err;
         });
       });
   }
@@ -63,6 +66,9 @@
         throw err;
       });
     },
+    // Explorer-backed routes. On mock data they fail with err.code === 'needs_explorer' (HTTP 409).
+    gearInfo: function (serial) { return request('route=gear-info&serial=' + encodeURIComponent(serial)); },
+    silver: function (hours) { return request('route=silver&hours=' + encodeURIComponent(hours)); },
     templates: function () { return request('route=templates'); },
     tags: function () { return request('route=tags'); },
     saveTag: function (serial, set, note) {

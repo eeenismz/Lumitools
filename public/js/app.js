@@ -1,16 +1,24 @@
 /* Lumitools app shell (plain JS, no modules).
    window.Lumi holds the helpers the views share: DOM builder, status icons, Thailand-time formatting,
    the cache-first data loader, and the error notice/token card.
-   Router: #home #character #settings. The page h1 is the title and gets focus on route change.
+   Router: #home #gear #silver #settings (#character redirects to #gear). The page h1 is the title and gets focus on route change.
    Also: offline banner, progress line, "Last synced" ticker, the one live region (#live),
    and the service worker registration (relative path, so it works in any subfolder). */
 (function () {
   'use strict';
 
-  var TITLES = { home: 'Lumitools', character: 'Character', settings: 'Settings' };
+  var TITLES = { home: 'Lumitools', gear: 'Gear', silver: 'Silver', settings: 'Settings' };
   var JOBS = ['kensei', 'ironfist'];
   var TZ = 'Asia/Bangkok';        // all times are shown in Thailand time
   var STALE_MS = 60 * 60 * 1000;  // "Last synced" turns warn after 60 min
+  var WINDOW_KEY = 'lumi.window'; // Silver window choice (24 or 72 hours), shared by Home and Silver
+
+  // Readable names for the raw "how" ids the explorer sends. Unknown ids fall back to the id with _ -> space.
+  var KIND_LABELS = {
+    refine: 'Refine', reset: 'Reset', repair: 'Repair', npc_buy: 'NPC shop', revive: 'Revive',
+    storage: 'Storage', shop: 'Shop', autoplay: 'Autoplay', affix_forge: 'Affix forge', fee: 'Fee',
+    mail: 'Mail', trade: 'Trade'
+  };
 
   // Shared state. job = the job selected on the Character screen (null = the game's current job).
   // tagsVersion goes up after every tag save (gear-sheet.js), so a network refresh that started before
@@ -73,9 +81,54 @@
   var fullFmt = new Intl.DateTimeFormat('en-GB', {
     timeZone: TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
   });
+  var dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' });
 
   function clock(ts) { return clockFmt.format(new Date(ts)); }
   function fullTime(ts) { return fullFmt.format(new Date(ts)) + ' Thailand time'; }
+
+  // "12 Dec, 14:02" in Thailand time. Takes ms or a UTC ISO string from the server (converted once, here).
+  function dayTime(ts) {
+    var d = new Date(ts);
+    return isNaN(d) ? '—' : fullFmt.format(d);
+  }
+
+  // "12 Dec" for a Thailand calendar day string 'YYYY-MM-DD' (noon Bangkok avoids any day-edge shift).
+  function dayLabel(day) {
+    var d = new Date(day + 'T12:00:00+07:00');
+    return isNaN(d) ? day : dayFmt.format(d);
+  }
+
+  // Signed number with the real minus sign: "+1,200", "−300", "0". Never colour alone (callers add the class too).
+  function signedNum(n) {
+    n = Number(n || 0);
+    if (n > 0) return '+' + n.toLocaleString('en-US');
+    if (n < 0) return '−' + (-n).toLocaleString('en-US');
+    return '0';
+  }
+
+  // Friendly name for a spend or receipt kind. hasOwnProperty so ids like "constructor" fall through.
+  function kindLabel(how) {
+    if (!how) return 'Other';
+    return Object.prototype.hasOwnProperty.call(KIND_LABELS, how) ? KIND_LABELS[how] : String(how).replace(/_/g, ' ');
+  }
+
+  // Window choice (24 or 72 hours) saved on this device. Defaults to 24.
+  function getWindow() {
+    try { return Number(localStorage.getItem(WINDOW_KEY)) === 72 ? 72 : 24; } catch (e) { return 24; }
+  }
+  function setWindow(hours) {
+    try { localStorage.setItem(WINDOW_KEY, String(hours)); } catch (e) { /* storage blocked: default 24 next time */ }
+  }
+
+  // Plain text for explorer-backed screens (Silver, Gear history). Same wording on every screen.
+  function dataErrorText(err, what) {
+    if (!err) return '';
+    if (err.code === 'needs_explorer') return 'Needs real data (server is on mock).';
+    if (err.kind === 'network') return 'You are offline.';
+    if (err.kind === 'auth') return 'Token rejected. Check it in Settings.';
+    if (err.kind === 'server') return 'Explorer not reachable, try again in a minute.';
+    return 'Could not read ' + what + ' from the explorer.';
+  }
 
   function ago(ts) {
     var mins = Math.floor((Date.now() - ts) / 60000);
@@ -92,8 +145,10 @@
   function refreshSynced() {
     document.querySelectorAll('[data-synced]').forEach(function (n) {
       var ts = Number(n.getAttribute('data-synced')) || 0;
-      n.textContent = syncedText(ts);
-      n.classList.toggle('is-stale', ts > 0 && Date.now() - ts > STALE_MS);
+      var old = ts > 0 && Date.now() - ts > STALE_MS;
+      // Old data gets a word as well as the warn colour, so colour is not the only signal.
+      n.textContent = syncedText(ts) + (old ? ' · Old data' : '');
+      n.classList.toggle('is-stale', old);
     });
   }
 
@@ -243,6 +298,45 @@
     return data;
   }
 
+  // Silver reply for one window (24 or 72 hours). Cache first (IndexedDB key 'silver:<hours>', with the time it was
+  // saved), then the network. onData(d) gets {hours, reply, savedAt, source, error, needToken}. reply is null until
+  // something is cached or the network answers. Same shape as load(), so Home and Silver render offline.
+  async function loadSilver(hours, onData) {
+    var api = window.LumiApi;
+    var Store = window.LumiStore;
+    var cached = await Store.get('silver:' + hours);
+    var d = {
+      hours: hours, reply: cached ? cached.reply : null, savedAt: cached ? cached.savedAt : null,
+      source: 'cache', error: null, needToken: !api.getToken()
+    };
+    onData(d);
+    if (d.needToken) return d;
+
+    if (!navigator.onLine) {
+      d.error = { kind: 'network' };
+      setOffline(true, d.savedAt);
+      onData(d);
+      return d;
+    }
+
+    setBusy(true);
+    try {
+      var reply = await api.silver(hours);
+      var now = Date.now();
+      // Store.set never throws: a failed write only means no offline copy next time.
+      await Store.set('silver:' + hours, { reply: reply, savedAt: now });
+      d = { hours: hours, reply: reply, savedAt: now, source: 'network', error: null, needToken: false };
+      onData(d);
+    } catch (err) {
+      d.error = err;
+      if (err.kind === 'network') setOffline(true, d.savedAt);
+      onData(d);
+    } finally {
+      setBusy(false);
+    }
+    return d;
+  }
+
   // Router. Replaces the view content and moves focus to the page h1 when asked.
   function mount(name, focus) {
     if (!TITLES[name]) name = 'home';
@@ -261,8 +355,14 @@
     if (focus) title.focus();
   }
 
+  // Old bookmarks: #character was renamed #gear. Rewrite the hash without adding a history entry.
   function routeFromHash() {
-    return (location.hash || '#home').slice(1);
+    var name = (location.hash || '#home').slice(1);
+    if (name === 'character') {
+      name = 'gear';
+      history.replaceState(null, '', '#gear');
+    }
+    return name;
   }
 
   window.Lumi = {
@@ -271,17 +371,25 @@
     statusIcon: statusIcon,
     clock: clock,
     fullTime: fullTime,
+    dayTime: dayTime,
+    dayLabel: dayLabel,
+    signedNum: signedNum,
+    kindLabel: kindLabel,
+    getWindow: getWindow,
+    setWindow: setWindow,
     ago: ago,
     syncedText: syncedText,
     refreshSynced: refreshSynced,
     num: num,
     errorText: errorText,
+    dataErrorText: dataErrorText,
     errorNotice: errorNotice,
     tokenCard: tokenCard,
     setOffline: setOffline,
     setBusy: setBusy,
     announce: announce,
     load: load,
+    loadSilver: loadSilver,
     mount: mount,
     state: state
   };

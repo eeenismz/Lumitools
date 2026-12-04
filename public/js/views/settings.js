@@ -65,6 +65,33 @@
       el('div', { class: 'input-row' }, [yesBtn, cancelBtn])
     ]);
 
+    // Remove token: separate from Clear cached data. Same inline confirm pattern. Hidden when no token is saved.
+    var removeBtn = el('button', {
+      type: 'button', class: 'btn btn--danger btn--block', text: 'Remove token',
+      on: {
+        click: function () {
+          removeConfirm.hidden = false;
+          removeBtn.hidden = true;
+          removeCancel.focus();
+        }
+      }
+    });
+    var removeYes = el('button', { type: 'button', class: 'btn btn--danger', text: 'Yes, remove', on: { click: removeToken } });
+    var removeCancel = el('button', {
+      type: 'button', class: 'btn', text: 'Cancel',
+      on: {
+        click: function () {
+          removeConfirm.hidden = true;
+          syncRemove();
+          removeBtn.focus();
+        }
+      }
+    });
+    var removeConfirm = el('div', { class: 'stack', hidden: true }, [
+      el('p', { text: 'Remove the token from this device? The app stops loading data until you add it again.' }),
+      el('div', { class: 'input-row' }, [removeYes, removeCancel])
+    ]);
+
     root.appendChild(el('section', { class: 'card stack', 'aria-labelledby': 'set-token' }, [
       el('h2', { id: 'set-token', text: 'Access token' }),
       el('div', { class: 'field' }, [
@@ -73,8 +100,20 @@
         el('p', { id: 'token-help', class: 'muted small', text: 'Stored only on this device.' })
       ]),
       el('button', { type: 'button', class: 'btn btn--primary btn--block', text: 'Save token', on: { click: save } }),
+      removeBtn,
+      removeConfirm,
       tokenMsg
     ]));
+
+    // Default Silver window (24h or 72h): the same saved choice that Home and Silver use.
+    var winSeg = window.LumiSilver.windowSeg(function (h) {
+      L.setWindow(h);
+      winSeg.mark(h);
+      L.announce('Default window: ' + h + ' hours');
+    });
+    winSeg.mark(L.getWindow());
+    // Read-only: how many days the server has saved (from the last cached Silver reply).
+    var historyVal = el('p', { class: 'small muted', text: 'Server history: not loaded yet' });
 
     root.appendChild(el('section', { class: 'card', 'aria-labelledby': 'set-app' }, [
       el('h2', { id: 'set-app', text: 'Character and data' }),
@@ -86,8 +125,43 @@
         charVal
       ]),
       el('div', { class: 'kv' }, [el('span', { text: 'Data source' }), srcVal]),
+      el('div', { class: 'stack' }, [
+        el('span', { text: 'Data window default' }),
+        winSeg.node,
+        historyVal
+      ]),
       el('div', { class: 'stack' }, [clearBtn, confirmBox])
     ]));
+
+    // Days of server history: read from the cached Silver reply (72h first, then 24h; same rows).
+    Promise.resolve(window.LumiStore.get('silver:72')).then(function (c) {
+      return c && c.reply && c.reply.days ? c : window.LumiStore.get('silver:24');
+    }).then(function (c) {
+      var days = c && c.reply && c.reply.days ? c.reply.days.length : null;
+      historyVal.textContent = days === null
+        ? 'Server history: not loaded yet'
+        : 'Server history: ' + days + (days === 1 ? ' day' : ' days') + ' saved';
+    });
+
+    // Shows Remove token only while a token is saved and no confirm step is open.
+    function syncRemove() {
+      removeBtn.hidden = !api.getToken() || !removeConfirm.hidden;
+    }
+
+    function removeToken() {
+      api.setToken('');
+      input.value = '';
+      removeConfirm.hidden = true;
+      tokenMsg.textContent = 'No token saved. Add one to load your character.';
+      L.announce('Token removed.');
+      syncRemove();
+      // The Remove token button is hidden now. Focus the card heading, not the input: focusing an input
+      // opens the iPhone keyboard and shifts the layout (see STACK.md)
+      var heading = document.getElementById('set-token');
+      heading.setAttribute('tabindex', '-1');
+      heading.focus();
+      check();
+    }
 
     function save() {
       var value = input.value.trim();
@@ -114,6 +188,7 @@
     }
 
     function draw(data) {
+      syncRemove();
       var st = data.status;
       charVal.textContent = st && st.characterName ? st.characterName : '—';
       if (st && st.provider) {

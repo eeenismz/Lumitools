@@ -274,3 +274,75 @@ h1,h2{font-size:var(--fs-lg);font-weight:700}
     filter:drop-shadow(0 0 22px rgba(90,226,220,.35)) drop-shadow(0 8px 20px rgba(5,7,18,.7)); /* cyan glow, then ground shadow */
   }
 }
+
+/* ---------------------------------------------------------------------------
+   v2 (design-system/lumitools-v2.md): insight tiles, bars, Gear search, Silver trend, sheet history.
+   --------------------------------------------------------------------------- */
+:root{ --pos:var(--ok); --neg:var(--fail); }
+
+/* Big stat tile: number first, label under, delta as text with arrow glyph */
+.stat{display:grid;gap:var(--s1);padding:var(--s4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.stat-label{font-size:var(--fs-sm);color:var(--muted)}
+.stat-num{font:700 var(--fs-xl)/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.stat-note{font-size:var(--fs-sm);color:var(--muted)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+.stat--wide{grid-column:1/-1}
+.num-pos{color:var(--pos)} .num-neg{color:var(--neg)}   /* always printed with a sign: "+1,200" / "-300" */
+@media (max-width:340px){ .stat-grid{grid-template-columns:1fr} .stat-num{font-size:var(--fs-lg)} }
+
+/* Horizontal share bar: <div class="bar"><i style="width:42%"></i></div> */
+.bar{height:8px;background:var(--surface-2);border-radius:var(--radius-pill);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.bar--neg>i{background:var(--warn)}
+
+/* Section title row with optional right-side hint */
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);margin:var(--s5) 0 var(--s2)}
+.sec-head h2{margin:0;font-size:var(--fs-lg)}
+
+/* Loading placeholder: flat --surface when reduced motion is on (the global rule kills the animation) */
+.skel{background:linear-gradient(90deg,var(--surface) 0,var(--surface-2) 50%,var(--surface) 100%);
+  background-size:200% 100%;border-radius:var(--radius-sm);min-height:1em;animation:sk 1.4s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* Inline refine chip (Home upgrade hint): same look as the doll chip, static position */
+.refine--inline{position:static;display:inline-block;margin-right:var(--s1)}
+.card--hint{border-left:4px solid var(--accent)}
+.card--hint p + p{margin-top:var(--s2)}
+
+/* Spend, trend and receipts (Silver) */
+.spend-row{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.spend-row .bar{grid-column:1/-1}
+.spend-meta{font-size:var(--fs-sm);color:var(--muted)}
+.trend{display:flex;align-items:flex-end;gap:4px;height:96px;margin:0;padding:var(--s2) 0;list-style:none;border-bottom:1px solid var(--line)}
+.trend>li{flex:1;list-style:none;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;height:var(--h)}
+.trend>li.neg{background:var(--warn)}   /* day with negative farm (also said in the li aria-label) */
+.trend-labels{display:flex;justify-content:space-between;font:var(--fs-xs) var(--mono);color:var(--muted)}
+.receipt-list{list-style:none;margin:0;padding:0}
+.receipt{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.receipt .spend-meta{grid-column:1/-1}
+
+/* Gear sheet: history and where-it-is timeline */
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2) var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.timeline time{font:var(--fs-xs) var(--mono);color:var(--muted)}
+.timeline .who{grid-column:2/4;font-size:var(--fs-sm);color:var(--muted)}
+details summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;color:var(--accent)}
+
+/* Gear search: filters (native selects, 48px), result rows (64px), best-spare rows */
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2) var(--s3)}
+.filters .field{min-width:0}
+.filters select{appearance:none;min-height:48px;width:100%;padding:0 32px 0 var(--s3);border:1px solid var(--line);
+  border-radius:var(--radius-sm);background-color:var(--surface-2);color:var(--text);font:inherit;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3abd1' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center}
+.res-list{list-style:none;margin:0;padding:0}
+.res{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s3);align-items:center;width:100%;text-align:left;
+  min-height:64px;padding:var(--s3);background:var(--surface);color:var(--text);border:0;border-bottom:1px solid var(--line);cursor:pointer}
+.res-name{font-weight:600;overflow-wrap:anywhere}
+.res-meta{grid-column:1;font-size:var(--fs-sm);color:var(--muted)}
+.res-val{grid-row:1/3;grid-column:2;font:700 var(--fs-lg) var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.res--best{background:var(--surface)}
+.delta{display:inline-block;padding:2px 8px;border-radius:var(--radius-pill);font:700 var(--fs-sm) var(--mono)}
+.delta--up{background:var(--ok);color:var(--bg)}
+.delta--down{background:var(--surface-2);color:var(--neg);border:1px solid var(--neg)}
+.delta--same{background:var(--surface-2);color:var(--muted)}

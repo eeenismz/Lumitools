@@ -7,7 +7,7 @@
      in the shell cache (runtime cache), so phones never download it and desktop works offline after the first visit.
    - All paths are relative to this file, so it works under any subfolder (/apps/lumitools/ or local dev). */
 
-var SHELL_VERSION = 'v4';
+var SHELL_VERSION = 'v5';
 var CACHE = 'lumitools-shell-' + SHELL_VERSION;
 var SHELL = [
   './',
@@ -17,9 +17,11 @@ var SHELL = [
   'js/store.js',
   'js/api.js',
   'js/buildcheck.js',
+  'js/gearsearch.js',
   'js/app.js',
   'js/views/home.js',
-  'js/views/character.js',
+  'js/views/gear.js',
+  'js/views/silver.js',
   'js/views/gear-sheet.js',
   'js/views/settings.js',
   'icons/icon-192.png',

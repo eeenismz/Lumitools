@@ -87,6 +87,15 @@ With `DATA_PROVIDER=explorer`, the API reads `CHARACTER_NAME` from the Lumivara 
 - The explorer only shows the worn gear of the job the character is on now. Each job keeps its last seen gear; a job never seen yet shows "No saved gear" until you play it once.
 - The explorer has no area or tier. Area is hidden; tier comes from the Roman numeral in the gear name and is hidden when there is none.
 
+- Gear sheet "Where is it" and "History" use the explorer's `find_item` and `trace_gear` (route `gear-info`), cached 10 minutes.
+- The Silver screen uses `where_did_silver_go` (route `silver`, 24 h or 72 h), cached 10 minutes. The explorer only reports Silver *now*, so the server saves the Silver held at every refresh (`silver_points`, 40 days) and measures net and the derived farm income from the point nearest the window start. On the first day those show "collecting history".
+
+### Daily Silver cron (for the 7–30 day trend)
+
+1. Make a token on the server and add it to the env file: `echo "CRON_TOKEN=$(openssl rand -hex 24)" | sudo tee -a /var/www/private/lumitools.env >/dev/null`, then `sudo grep CRON_TOKEN /var/www/private/lumitools.env` to copy it.
+2. In cron-job.org, create a job: URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-silver`, method GET, every day at 00:05 (Asia/Bangkok), header `X-Cron-Token: <the token>`.
+3. Run it once with "Test run": the reply is `{"ok":true,"day":"YYYY-MM-DD"}`. Each run saves the 24 h before it under that Thailand date; farm income per day appears from the second day.
+
 To switch the server: edit `/var/www/private/lumitools.env` with `sudo nano`, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<your character>`. No reload is needed (PHP reads the file on every request).
 
 Test the mapping with `php tests/normalize-test.php` (fictional fixture only).
