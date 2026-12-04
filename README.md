@@ -19,36 +19,11 @@ Run `./build.sh`. It rebuilds `dist/` from `public/` and then checks that no env
 
 ## Deploy
 
-Upload the contents of `dist/` (not the folder itself) to `/apps/lumitools/` on the server.
+> ⚠️ Add the nginx deny rules **before** the first upload. Without them, `api/lib/` and `api/mock/` are public the moment the files land.
 
-One-time server setup. Run these on the droplet. `<app folder>` is the server path of `/apps/lumitools/` under the site's web root.
+First deploy, in this order. Run the commands on the server. `<app folder>` is the server path of `/apps/lumitools/` under the site's web root.
 
-1. Create the private folder outside the web root, owned by root and readable only by PHP:
-
-   ```
-   sudo mkdir -p /var/www/private
-   sudo chown root:www-data /var/www/private
-   sudo chmod 750 /var/www/private
-   ```
-
-2. Create the env file and fill in the keys from `.env.example` with real values:
-
-   ```
-   sudo nano /var/www/private/lumitools.env
-   sudo chown root:www-data /var/www/private/lumitools.env
-   sudo chmod 640 /var/www/private/lumitools.env
-   ```
-
-   Generate `APP_ACCESS_TOKEN` on the server with `openssl rand -hex 24`. Use a different token from local dev. The token must be at least 24 characters, and the server returns 500 ("server not configured") if it is empty, shorter than 24 characters, or still `change-me`.
-
-3. Create the SQLite folder inside the app folder, owned by `www-data`. The database file is created there on first run. The deploy never touches this folder:
-
-   ```
-   sudo mkdir -p <app folder>/api/data
-   sudo chown www-data:www-data <app folder>/api/data
-   ```
-
-4. Add the deny rules to the nginx server block that serves the app (in `/etc/nginx/sites-enabled/`, edited with `sudo nano`):
+1. **nginx rules.** Open the site's server block (`sudo nano /etc/nginx/sites-enabled/<site>.conf`; `sites-enabled` holds symlinks, so don't use plain `sed -i`) and add, inside the `server { }` block for the domain:
 
    ```
    # ^~ prefix rules win over regex locations like `location ~ \.php$`,
@@ -56,22 +31,58 @@ One-time server setup. Run these on the droplet. `<app folder>` is the server pa
    location ^~ /apps/lumitools/api/lib/  { deny all; }
    location ^~ /apps/lumitools/api/data/ { deny all; }
    location ^~ /apps/lumitools/api/mock/ { deny all; }
-   # Defence in depth: no database file is ever served, even if one lands outside api/data/.
-   location ~* \.(sqlite|db)$ { deny all; }
+   # Defence in depth, scoped to this app so other apps on the domain are not affected.
+   location ~* ^/apps/lumitools/.*\.(sqlite|db)$ { deny all; }
+   # The service worker must never be cached (see "Updating the app").
+   location = /apps/lumitools/sw.js { add_header Cache-Control "no-cache"; }
    ```
 
-5. Test and reload: `sudo nginx -t && sudo systemctl reload nginx`.
-6. Check that the private folders return 403: `curl -sI https://<your-domain>/apps/lumitools/api/lib/config.php` (repeat for `data` and `mock`).
+   Then `sudo nginx -t && sudo systemctl reload nginx`.
 
-When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
+2. **Env file** outside the web root, readable only by PHP. This generates the token on the server and shows it once, to paste into the app's Settings:
+
+   ```
+   sudo mkdir -p /var/www/private
+   sudo chown root:www-data /var/www/private
+   sudo chmod 750 /var/www/private
+
+   TOKEN=$(openssl rand -hex 24)
+   sudo tee /var/www/private/lumitools.env >/dev/null <<EOF
+   DATA_PROVIDER=mock
+   CHARACTER_NAME=MockHero
+   APP_ACCESS_TOKEN=$TOKEN
+   EOF
+   sudo chown root:www-data /var/www/private/lumitools.env
+   sudo chmod 640 /var/www/private/lumitools.env
+   echo "Token for the app's Settings: $TOKEN"; unset TOKEN
+   ```
+
+   Use a different token from local dev. The API returns 500 ("server not configured") if the token is missing, shorter than 24 characters, or still `change-me`.
+
+3. **Upload** the contents of `dist/` (not the folder itself) into `<app folder>`.
+
+4. **Data folder**, after the upload (creating it earlier would make the app folder root-owned and block the upload):
+
+   ```
+   sudo mkdir -p <app folder>/api/data
+   sudo chown www-data:www-data <app folder>/api/data
+   ```
+
+5. **Cloudflare:** add a Cache Rule "URI Path equals `/apps/lumitools/sw.js` → Bypass cache", then purge that URL once.
+
+6. **Check from outside:**
+   - `api/lib/config.php`, `api/mock/kensei.json`, `api/data/` → 403
+   - `api/index.php?route=status` without a token → 401 (500 means the env file is wrong)
+   - `curl -sI .../sw.js` → `cf-cache-status` is `BYPASS` or `DYNAMIC`, not `HIT`
+
+Later deploys: rebuild with `./build.sh` and upload `dist/` again. When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
 
 ## Updating the app
 
 - Whenever a shell file changes (anything in `public/` the service worker precaches), bump `SHELL_VERSION` in `public/sw.js`. Otherwise phones keep serving the old cached files.
 - Cloudflare caches CSS and JS at the edge for up to 4 hours. Purge the cache after a deploy, or wait for the edge copy to expire.
-- `sw.js` must never be cached, or phones can miss a new version. Two places need it:
-  (a) nginx, in the same server block as the deny rules: `location = /apps/lumitools/sw.js { add_header Cache-Control "no-cache"; }`. Then `sudo nginx -t && sudo systemctl reload nginx`.
-  (b) Cloudflare Cache Rule: URI Path equals `/apps/lumitools/sw.js` → Bypass cache. Cloudflare's browser cache TTL overrides the origin's `no-cache` on `.js` files, so the origin header alone is not enough.
+- `sw.js` must never be cached, or phones can miss a new version. Deploy steps 1 (nginx `no-cache`) and 5 (Cloudflare Bypass rule) handle it; both are needed, because Cloudflare's browser cache TTL overrides the origin's `no-cache` on `.js` files.
+- nginx: an `add_header` inside a location replaces any server-level `add_header` lines for that location. If the site later gets security headers, repeat them in the `sw.js` location.
 
 ## Secret scan
 
