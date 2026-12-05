@@ -1,6 +1,6 @@
 # Lumitools
 
-A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). The Digest screen shows the Discord posts that a scheduled job saved, and flags the ones that affect your build.
+A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). The Digest screen shows Discord tips saved through the `digest` endpoint and flags the ones that affect your build (its data source is not decided yet, see "Discord Digest"). Push notifications are not built yet.
 
 Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates, export). **Digest** is reached from the Digest card on Home (it is not a tab).
 
@@ -153,7 +153,7 @@ Each item is a short summary of one post. The app never calls Discord, never hol
 ### Setup
 
 1. Make a token that differs from the app and cron tokens: `openssl rand -hex 24`.
-2. Add it to the env file as `DIGEST_TOKEN=<token>`. On the server, the same way as the cron token: `echo "DIGEST_TOKEN=$(openssl rand -hex 24)" | sudo tee -a /var/www/private/lumitools.env >/dev/null`, then `sudo grep DIGEST_TOKEN /var/www/private/lumitools.env` to copy it into the scheduled job. Locally, put it in `.env`.
+2. Add it to the env file as `DIGEST_TOKEN=<token>`. On the server, the same way as the cron token: `echo "DIGEST_TOKEN=$(openssl rand -hex 24)" | sudo tee -a /var/www/private/lumitools.env >/dev/null`, then `sudo grep DIGEST_TOKEN /var/www/private/lumitools.env` to copy it into whatever feeds the digest. Locally, put it in `.env`.
 3. The job sends it as the `X-Digest-Token` header. The app token is refused on this route. Without a usable `DIGEST_TOKEN` (missing, shorter than 24 characters, or `change-me`) the reply is 500 "server not configured".
 
 ### POST contract
