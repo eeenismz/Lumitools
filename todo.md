@@ -23,13 +23,15 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Discord Digest (ingest + screen): token-protected POST for a scheduled digest job (own DIGEST_TOKEN, links limited to Discord and lumivaraonline.com), server-side ⚡ Affects-your-build matching against the job's template, #digest screen with filters and offline cache, Home digest card; digest tests 86 pass
 - Export: Settings "Export data" downloads tags, templates, goals, refine rates, Silver days and digest as JSON (no tokens or caches); SHELL_VERSION v6; build check clean
 - Final review fixes: Remove token also clears the offline cache, cron-poll replies 502 when no fresh point was saved, README marks the digest source as undecided (Discord ToS)
+- Deployed v6 to estains-tech.com/apps/lumitools/: SHELL_VERSION v6 live, goals.js and digest.js served, lib/mock/data 403, new routes 401 without token, digest POST refused (DIGEST_TOKEN not set, as intended) (checked 2026-12-05)
 
 ## In Progress
 - (nothing)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)
-- Deploy v6 (upload dist/, purge Cloudflare) and add the hourly cron-poll job on cron-job.org
+- Add the hourly cron-poll job on cron-job.org (optional, for the Today chart)
+- Cloudflare sw.js Cache Rule no longer applies (2026-12-05: cf-cache-status REVALIDATED, max-age=14400; origin still sends no-cache): check the rule is enabled
 - Web Push (goal reminders, milestones, leak alerts): decide plain-PHP push vs a Composer library, VAPID keys on the server, test on iPhone
 - Discord Digest source: decide an allowed feed (admin-invited bot or manual paste + summaries); paste box needs an AI API key decision
 - Not built: best farming sessions (explorer has no area), Apply-to-template from digest, import of exported JSON
