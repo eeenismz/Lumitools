@@ -1,8 +1,8 @@
 # Lumitools
 
-A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). A Discord digest is planned.
+A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). The Digest screen shows the Discord posts that a scheduled job saved, and flags the ones that affect your build.
 
-Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates).
+Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates). **Digest** is reached from the Digest card on Home (it is not a tab).
 
 ## Local dev
 
@@ -18,7 +18,7 @@ Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, sea
 All tests use fictional data only.
 
 - Browser: open `tests/buildcheck.html` and `tests/gearsearch.html` under http://localhost:8888/workplaces/lumitools/. Each shows `N passed, M failed`.
-- PHP: `php tests/normalize-test.php` (explorer → snapshot mapping), `php tests/insights-test.php` (gear info, Silver window, daily farm) and `php tests/goals-test.php` (Goal Coach progress, refine cost, estimates, validation).
+- PHP: `php tests/normalize-test.php` (explorer → snapshot mapping), `php tests/insights-test.php` (gear info, Silver window, daily farm), `php tests/goals-test.php` (Goal Coach progress, refine cost, estimates, validation) and `php tests/digest-test.php` (Discord Digest matching and validation).
 
 ## Build
 
@@ -135,6 +135,82 @@ How the time estimate works (Silver and gear goals):
 - Days = Silver needed / daily farm, rounded up to 0.1 day. The date shown is the Thailand date of the expected days from now.
 
 Refine success rates are entered by hand in Settings (one box per level, +1 to +20, blank = unknown). The gear estimate says "Add refine success rates in Settings" until every level it needs has a rate. Without 3 days of saved Silver history there is no day estimate.
+
+## Discord Digest
+
+The Digest screen shows items that an external scheduled job saved. The job reads `#kensei` and `#ironfist` in the owner's own browser session and saves a short summary of each new post. The app never calls Discord, never holds a Discord token, and makes no AI calls. Nothing here scrapes Discord.
+
+### Setup
+
+1. Make a token that differs from the app and cron tokens: `openssl rand -hex 24`.
+2. Add it to the env file as `DIGEST_TOKEN=<token>`. On the server, the same way as the cron token: `echo "DIGEST_TOKEN=$(openssl rand -hex 24)" | sudo tee -a /var/www/private/lumitools.env >/dev/null`, then `sudo grep DIGEST_TOKEN /var/www/private/lumitools.env` to copy it into the scheduled job. Locally, put it in `.env`.
+3. The job sends it as the `X-Digest-Token` header. The app token is refused on this route. Without a usable `DIGEST_TOKEN` (missing, shorter than 24 characters, or `change-me`) the reply is 500 "server not configured".
+
+### POST contract
+
+`POST https://estains-tech.com/apps/lumitools/api/index.php?route=digest` with `X-Digest-Token` and `Content-Type: application/json`. The body holds 1 to 50 items:
+
+| Field | Rule |
+|-------|------|
+| `id` | 1 to 64 letters, digits, `_` or `-`. Use the Discord message ID: sending the same id again updates that item |
+| `channel` | `kensei` or `ironfist` |
+| `author` | 1 to 40 characters, no control characters |
+| `postedAt` | UTC ISO 8601 such as `2026-12-04T09:15:00Z`, not more than 1 day in the future |
+| `summary` | 1 to 3 lines, each 1 to 280 characters, no control characters |
+| `link` | starts with `https://discord.com/channels/` or `https://lumivaraonline.com/`, at most 300 characters, no spaces |
+| `tags` | any of `skill`, `passive`, `stat`, `gear`, `patch` (may be empty) |
+
+Example body (fictional):
+
+```json
+{
+  "items": [
+    {
+      "id": "mock-100200300",
+      "channel": "kensei",
+      "author": "Mock Scout",
+      "postedAt": "2026-12-04T09:15:00Z",
+      "summary": ["Oboro Ranbu now hits twice per cast.", "Katana crit damage is up."],
+      "link": "https://discord.com/channels/111111111111111111/222222222222222222/333333333333333333",
+      "tags": ["skill", "patch"]
+    }
+  ]
+}
+```
+
+Send it with curl (keep the token in an environment variable, not in the command history):
+
+```
+curl -X POST "https://estains-tech.com/apps/lumitools/api/index.php?route=digest" \
+  -H "X-Digest-Token: $DIGEST_TOKEN" -H "Content-Type: application/json" \
+  --data-binary @digest.json
+```
+
+The reply is `{"ok":true,"saved":1,"affectsBuild":1}`. Every item is checked before anything is saved: one bad item means nothing is saved, and the reply is 400 with the item index and field, for example `{"error":"items[1].channel must be kensei or ironfist"}`. A wrong token gets 401.
+
+### Matching rule
+
+When an item is saved, the server checks it against the build template for the item's channel (the Kensei or Iron Fist template). A name counts when it appears in the summary as whole words, ignoring case:
+
+- skill names, carried passives, weapon types and the set name always count;
+- stat names (for example `str`, `agi`) count only for items tagged `stat`;
+- a name inside a longer word does not count (`Vigorous` does not match `Vigor`);
+- the other job's template is never used.
+
+Matched names are stored with the item and shown as "⚡ Affects your build". Templates are read at save time, so editing a template does not re-check older items. Items posted more than 60 days ago are deleted on every POST.
+
+### Instruction text for the scheduled Claude task
+
+Paste this into the scheduled task. Put the token in the task's own secret or environment setting, not in the instruction text:
+
+```
+Read the Discord channels #kensei and #ironfist in the owner's own browser session. The owner is already signed in: do not use any Discord token, API, bot or self-bot, and do not scrape anything outside that session.
+Only read posts newer than the last run (keep the last run time in your own notes).
+For each new post, write 1 to 3 short plain-English bullet lines (each under 280 characters), pick tags from skill, passive, stat, gear, patch, and note the author, the post time in UTC (ISO 8601 ending in Z) and the post's Discord link (https://discord.com/channels/...). Use the Discord message ID as the id.
+Send all the new posts in one request: POST https://estains-tech.com/apps/lumitools/api/index.php?route=digest with the header X-Digest-Token set to the DIGEST_TOKEN value and a JSON body {"items":[...]} of 1 to 50 items.
+If the reply is 400, fix only the item named in the error and send again.
+Do not post anything on Discord, and skip any post you cannot read rather than guessing.
+```
 
 ## Updating the app
 

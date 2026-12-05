@@ -1,13 +1,13 @@
 /* Lumitools app shell (plain JS, no modules).
    window.Lumi holds the helpers the views share: DOM builder, status icons, Thailand-time formatting,
    the cache-first data loader, and the error notice/token card.
-   Router: #home #gear #silver #goals #settings (#character redirects to #gear). The page h1 is the title and gets focus on route change.
+   Router: #home #gear #silver #goals #settings #digest (#character redirects to #gear). #digest is not a tab, so no tab is highlighted. The page h1 is the title and gets focus on route change.
    Also: offline banner, progress line, "Last synced" ticker, the one live region (#live),
    and the service worker registration (relative path, so it works in any subfolder). */
 (function () {
   'use strict';
 
-  var TITLES = { home: 'Lumitools', gear: 'Gear', silver: 'Silver', goals: 'Goals', settings: 'Settings' };
+  var TITLES = { home: 'Lumitools', gear: 'Gear', silver: 'Silver', goals: 'Goals', settings: 'Settings', digest: 'Digest' };
   var JOBS = ['kensei', 'ironfist'];
   var TZ = 'Asia/Bangkok';        // all times are shown in Thailand time
   var STALE_MS = 60 * 60 * 1000;  // "Last synced" turns warn after 60 min
@@ -380,6 +380,45 @@
     return d;
   }
 
+  // Discord Digest list (route digest): the same pattern as loadGoals, cache first (IndexedDB 'digest', with the time it
+  // was saved), then the network. onData(d) gets {items, savedAt, source, error, needToken}; items stays null until
+  // something is cached or the network answers. The items are written by the scheduled digest job, not by the app.
+  async function loadDigest(onData) {
+    var api = window.LumiApi;
+    var Store = window.LumiStore;
+    var cached = await Store.get('digest');
+    var d = {
+      items: cached ? cached.items : null, savedAt: cached ? cached.savedAt : null,
+      source: 'cache', error: null, needToken: !api.getToken()
+    };
+    onData(d);
+    if (d.needToken) return d;
+
+    if (!navigator.onLine) {
+      d.error = { kind: 'network' };
+      setOffline(true, d.savedAt);
+      onData(d);
+      return d;
+    }
+
+    setBusy(true);
+    try {
+      var items = await api.digest();
+      var now = Date.now();
+      // Store.set never throws: a failed write only means no offline copy next time.
+      await Store.set('digest', { items: items, savedAt: now });
+      d = { items: items, savedAt: now, source: 'network', error: null, needToken: false };
+      onData(d);
+    } catch (err) {
+      d.error = err;
+      if (err.kind === 'network') setOffline(true, d.savedAt);
+      onData(d);
+    } finally {
+      setBusy(false);
+    }
+    return d;
+  }
+
   // Router. Replaces the view content and moves focus to the page h1 when asked.
   function mount(name, focus) {
     if (!TITLES[name]) name = 'home';
@@ -434,6 +473,7 @@
     load: load,
     loadSilver: loadSilver,
     loadGoals: loadGoals,
+    loadDigest: loadDigest,
     mount: mount,
     state: state
   };

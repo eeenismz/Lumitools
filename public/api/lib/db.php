@@ -66,6 +66,20 @@ function lumi_db() {
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )');
+    // Discord Digest items, written by the external digest job (POST route=digest, X-Digest-Token). summary, tags and
+    // matched are JSON. affects_build is 1 when a build name matched at post time (lib/digest.php). Pruned after 60 days.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS digest_items (
+        id TEXT PRIMARY KEY,
+        channel TEXT NOT NULL,
+        author TEXT NOT NULL,
+        posted_at TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        link TEXT NOT NULL,
+        tags TEXT NOT NULL,
+        affects_build INTEGER NOT NULL,
+        matched TEXT NOT NULL,
+        received_at TEXT NOT NULL
+    )');
     // Small app-wide settings as JSON. Used for refine_rates: level => success percent, entered by hand.
     $pdo->exec('CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,

@@ -392,3 +392,6 @@ details summary{min-height:var(--tap);display:flex;align-items:center;cursor:poi
 .goal-form textarea.input{min-height:120px;padding:var(--s2) var(--s3);resize:vertical}
 .rate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s3)}
 .rate-grid .field{min-width:0}
+
+/* Digest: long unbroken strings (URLs, tokens) in summaries, authors or tags must wrap, not widen the page */
+#view article li, #view article p, #view article .chip { overflow-wrap: anywhere; }

@@ -8,6 +8,7 @@ require_once __DIR__ . '/lib/providers/MockProvider.php';
 require_once __DIR__ . '/lib/providers/ExplorerProvider.php';
 require_once __DIR__ . '/lib/insights.php';
 require_once __DIR__ . '/lib/goals.php';
+require_once __DIR__ . '/lib/digest.php';
 
 // All responses are JSON and must never be cached (personal data).
 header('Content-Type: application/json');
@@ -111,8 +112,11 @@ function lumi_goal_context() {
 
 $route =isset($_GET['route']) && is_string($_GET['route']) ? $_GET['route'] : '';
 // The cron jobs (cron-job.org) have their own token, so the app token never has to leave the phone.
+// The digest job posts with its own token too (X-Digest-Token); its GET is the app's, like every other read.
 if ($route === 'cron-silver' || $route === 'cron-poll') {
     lumi_require_token('CRON_TOKEN', 'HTTP_X_CRON_TOKEN');
+} elseif ($route === 'digest' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    lumi_require_token('DIGEST_TOKEN', 'HTTP_X_DIGEST_TOKEN');
 } else {
     lumi_require_token();
 }
@@ -131,6 +135,7 @@ $allowed = array(
     'silver' => array('GET'),
     'cron-silver' => array('GET'),
     'cron-poll' => array('GET'),
+    'digest' => array('GET', 'POST'),
 );
 if (!isset($allowed[$route])) {
     lumi_respond(404, array('error' => 'not found'));
@@ -388,6 +393,62 @@ try {
     if ($route === 'refine-rates' && $method === 'GET') {
         // (object) keeps an empty set as {} (an empty PHP array would send [])
         lumi_respond(200, (object) lumi_refine_rates_load());
+    }
+
+    if ($route === 'digest' && $method === 'GET') {
+        // Newest first. days is 1 to 60 (default 14), counted back from now by posted time.
+        $days = isset($_GET['days']) ? $_GET['days'] : '14';
+        if (!is_string($days) || preg_match('/^[1-9][0-9]?$/D', $days) !== 1 || (int) $days > 60) {
+            lumi_respond(400, array('error' => 'days must be 1 to 60'));
+        }
+        $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - (int) $days * 86400);
+        $stmt = lumi_db()->prepare('SELECT * FROM digest_items WHERE posted_at >= ? ORDER BY posted_at DESC, id');
+        $stmt->execute(array($cutoff));
+        $out = array();
+        foreach ($stmt->fetchAll() as $row) {
+            $out[] = lumi_digest_view($row);
+        }
+        lumi_respond(200, $out);
+    }
+
+    if ($route === 'digest' && $method === 'POST') {
+        $body = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($body)) {
+            lumi_respond(400, array('error' => 'invalid json'));
+        }
+        // Every item is checked first: one bad item means nothing is saved
+        $check = lumi_digest_check($body, time());
+        if (isset($check['error'])) {
+            lumi_respond(400, array('error' => $check['error']));
+        }
+        $pdo = lumi_db();
+        // The build templates, keyed by job. An item's channel is its job name.
+        $templates = array();
+        foreach ($pdo->query('SELECT job, json FROM templates')->fetchAll() as $row) {
+            $templates[$row['job']] = json_decode($row['json'], true);
+        }
+        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $pdo->beginTransaction();
+        // Pruned on every post: posted more than 60 days ago
+        $pdo->prepare('DELETE FROM digest_items WHERE posted_at < ?')
+            ->execute(array(gmdate('Y-m-d\TH:i:s\Z', time() - 60 * 86400)));
+        // INSERT OR REPLACE is the upsert: an item sent again (same id) is updated
+        $stmt = $pdo->prepare('INSERT OR REPLACE INTO digest_items
+            (id, channel, author, posted_at, summary, link, tags, affects_build, matched, received_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $affects = 0;
+        foreach ($check['items'] as $item) {
+            $template = isset($templates[$item['channel']]) ? $templates[$item['channel']] : null;
+            $matched = lumi_digest_match($item, $template);
+            if (count($matched) > 0) {
+                $affects++;
+            }
+            $stmt->execute(array($item['id'], $item['channel'], $item['author'], $item['postedAt'],
+                json_encode($item['summary']), $item['link'], json_encode($item['tags']),
+                count($matched) > 0 ? 1 : 0, json_encode($matched), $now));
+        }
+        $pdo->commit();
+        lumi_respond(200, array('ok' => true, 'saved' => count($check['items']), 'affectsBuild' => $affects));
     }
 
     if ($route === 'refine-rates' && $method === 'POST') {

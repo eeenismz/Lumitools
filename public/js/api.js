@@ -86,6 +86,8 @@
     deleteGoal: function (id) {
       return request('route=goals&id=' + encodeURIComponent(id), { method: 'DELETE' });
     },
+    // Discord Digest: the items the scheduled digest job posted, newest first (server default: 14 days).
+    digest: function () { return request('route=digest'); },
     refineRates: function () { return request('route=refine-rates'); },
     saveRefineRates: function (rates) { return request('route=refine-rates', { method: 'POST', body: rates }); }
   };

@@ -1,5 +1,5 @@
 /* Home: the insight dashboard. Silver net for the chosen window (24h | 72h), the top Silver leak (24h), refine cost, the top
-   goal (Goal Coach), the upgrade hint (best DEF spare), Build Check score, last synced. Data: Lumi.load (character, cache first) and Lumi.loadSilver
+   goal (Goal Coach), the Digest card (newest build-affecting tip), the upgrade hint (best DEF spare), Build Check score, last synced. Data: Lumi.load (character, cache first) and Lumi.loadSilver
    (Silver, cached per window). Registered as window.LumiViews.home(root). */
 (function () {
   'use strict';
@@ -15,6 +15,7 @@
     var snap = null;    // last Lumi.load result (character, templates, tags)
     var silver = null;  // last Lumi.loadSilver result for the window shown
     var goals = null;   // last Lumi.loadGoals result (the top goal card)
+    var digest = null;  // last Lumi.loadDigest result (the Digest card)
     var hours = L.getWindow();
     var body = el('div', { class: 'stack' });
 
@@ -24,7 +25,7 @@
     root.appendChild(seg.node);
     root.appendChild(body);
 
-    function redraw() { draw(body, snap, silver, hours, retry, goals); }
+    function redraw() { draw(body, snap, silver, hours, retry, goals, digest); }
 
     function retry() { L.loadSilver(hours, onSilver); }
 
@@ -36,6 +37,11 @@
 
     function onGoals(d) {
       goals = d;
+      redraw();
+    }
+
+    function onDigest(d) {
+      digest = d;
       redraw();
     }
 
@@ -52,9 +58,10 @@
     L.load(null, function (d) { snap = d; redraw(); });
     L.loadSilver(hours, onSilver);
     L.loadGoals(onGoals);
+    L.loadDigest(onDigest);
   }
 
-  function draw(body, snap, silver, hours, retry, goals) {
+  function draw(body, snap, silver, hours, retry, goals, digest) {
     var L = window.Lumi;
     body.textContent = '';
     if (!snap) {
@@ -78,6 +85,8 @@
     body.appendChild(statGrid(s, silver));
     // The goals list loads on its own; the card waits for it (no skeleton, so nothing jumps when it arrives)
     if (goals && goals.goals) body.appendChild(goalCard(goals.goals));
+    // The digest card waits for its list too (same pattern as the goal card)
+    if (digest && digest.items) body.appendChild(digestCard(digest.items));
     body.appendChild(hintBlock(s));
     body.appendChild(buildCard(snap));
     body.appendChild(el('p', {
@@ -193,6 +202,29 @@
       el('p', { class: 'muted small', text: G.etaLine(g) || G.describe(g) }),
       el('a', { class: 'btn btn--block', href: '#goals', text: 'See Goals >' })
     ]);
+  }
+
+  // Digest card: the first bullet of the newest item that affects the build, or "No build-affecting tips" with the
+  // count of items posted in the last 24 h. Links to the Digest screen.
+  function digestCard(items) {
+    var D = window.LumiDigest;
+    var build = D.newestBuild(items);
+    var lines;
+    if (build) {
+      lines = [
+        el('p', { id: 'home-digest', text: build.summary[0] }),
+        el('p', { class: 'muted small', text: 'Affects your build: ' + build.matched.join(', ') })
+      ];
+    } else {
+      var recent = D.recentCount(items, Date.now());
+      lines = [
+        el('p', { id: 'home-digest', text: 'No build-affecting tips' }),
+        el('p', { class: 'muted small', text: recent + (recent === 1 ? ' new item' : ' new items') + ' in the last 24h' })
+      ];
+    }
+    return el('section', { class: 'card stack', 'aria-labelledby': 'home-digest' }, [
+      el('p', { class: 'eyebrow', text: 'Digest' })
+    ].concat(lines, [el('a', { class: 'btn btn--block', href: '#digest', text: 'Open Digest >' })]));
   }
 
   // Upgrade hint: the biggest DEF upgrade over worn gear, in the same slot-label and refine-chip style as the doll.

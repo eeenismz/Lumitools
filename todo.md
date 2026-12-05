@@ -20,6 +20,7 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Deployed v2 and real data to estains-tech.com/apps/lumitools/: DATA_PROVIDER=explorer, SHELL_VERSION v5 live, private folders 403, daily cron-silver job on cron-job.org (checked 2026-12-04)
 - Silver Tracker finish: cron-poll route (hourly Silver points), Today hourly chart with gaps, stacked daily bars (farm, player income, spend), leak alerts (> 2x 7-day average and >= 5,000) on Silver and Home; insights tests 40 pass
 - Goal Coach: goals in SQLite (Silver, gear refine, level, checklist), Goals tab, Home top goal card, refine success-rate table in Settings, best/expected/worst Silver and days from the median daily farm (Silver only, materials not counted); goals tests 132 pass
+- Discord Digest (ingest + screen): token-protected POST for a scheduled digest job (own DIGEST_TOKEN, links limited to Discord and lumivaraonline.com), server-side ⚡ Affects-your-build matching against the job's template, #digest screen with filters and offline cache, Home digest card; digest tests 86 pass
 
 ## In Progress
 - Autopilot run (2026-12-05): M1 Silver Tracker finish, M2 Goal Coach, M3 Discord Digest ingest + screen, M4 Polish (export) + review
