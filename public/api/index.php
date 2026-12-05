@@ -7,6 +7,7 @@ require_once __DIR__ . '/lib/providers/DataProvider.php';
 require_once __DIR__ . '/lib/providers/MockProvider.php';
 require_once __DIR__ . '/lib/providers/ExplorerProvider.php';
 require_once __DIR__ . '/lib/insights.php';
+require_once __DIR__ . '/lib/goals.php';
 
 // All responses are JSON and must never be cached (personal data).
 header('Content-Type: application/json');
@@ -53,7 +54,62 @@ function lumi_tag_out($row) {
     );
 }
 
-$route = isset($_GET['route']) && is_string($_GET['route']) ? $_GET['route'] : '';
+// Refine success rates saved in the settings table (level => percent). Empty array when none are saved.
+function lumi_refine_rates_load() {
+    $row = lumi_db()->query("SELECT json FROM settings WHERE key = 'refine_rates'")->fetch();
+    $rates = $row ? json_decode($row['json'], true) : null;
+    return is_array($rates) ? $rates : array();
+}
+
+// Everything the goal calculations need, gathered once per request. A provider that fails only leaves its input
+// empty, so the goal says why (progressReason) instead of the whole list failing.
+function lumi_goal_context() {
+    $provider = lumi_provider();
+    $snapshots = array();
+    foreach (LUMI_GOAL_JOBS as $job) {
+        try {
+            $snapshots[$job] = $provider->getSnapshot($job);
+        } catch (Exception $e) {
+            error_log('lumitools: goals snapshot ' . $job . ' failed: ' . $e->getMessage());
+            $snapshots[$job] = null;
+        }
+    }
+    // Silver now comes from the newest snapshot (both jobs are the same character)
+    $silverNow = null;
+    $newest = '';
+    foreach ($snapshots as $snap) {
+        if ($snap !== null && isset($snap['silver'], $snap['takenAt']) && $snap['takenAt'] > $newest) {
+            $newest = $snap['takenAt'];
+            $silverNow = (int) $snap['silver'];
+        }
+    }
+    // Farm and refine cost come from the saved days (up to 31, oldest first)
+    $rows = lumi_db()->query('SELECT * FROM silver_days ORDER BY day DESC LIMIT 31')->fetchAll();
+    $days = lumi_silver_days(array_reverse($rows));
+    $farm = lumi_daily_farm($days);
+    $perAttempt = lumi_refine_per_attempt($days);
+    if ($perAttempt === null) {
+        // No saved day has refines yet: fall back to the newest cached 24 h window
+        $stmt = lumi_db()->prepare('SELECT json FROM explorer_cache WHERE cache_key LIKE ? ORDER BY fetched_at DESC LIMIT 1');
+        $stmt->execute(array('where_did_silver_go:%"hours":24}'));
+        $cached = $stmt->fetch();
+        $w = $cached ? json_decode($cached['json'], true) : null;
+        if (is_array($w)) {
+            $perAttempt = lumi_silver_window($w, 24)['refinePerAttempt'];
+        }
+    }
+    return array(
+        'snapshots' => $snapshots,
+        'silverNow' => $silverNow,
+        'rates' => lumi_refine_rates_load(),
+        'perAttempt' => $perAttempt,
+        'dailyFarm' => $farm['value'],
+        'farmReason' => $farm['reason'],
+        'now' => time(),
+    );
+}
+
+$route =isset($_GET['route']) && is_string($_GET['route']) ? $_GET['route'] : '';
 // The cron jobs (cron-job.org) have their own token, so the app token never has to leave the phone.
 if ($route === 'cron-silver' || $route === 'cron-poll') {
     lumi_require_token('CRON_TOKEN', 'HTTP_X_CRON_TOKEN');
@@ -69,6 +125,8 @@ $allowed = array(
     'snapshot' => array('GET'),
     'templates' => array('GET'),
     'tags' => array('GET', 'POST', 'DELETE'),
+    'goals' => array('GET', 'POST', 'DELETE'),
+    'refine-rates' => array('GET', 'POST'),
     'gear-info' => array('GET'),
     'silver' => array('GET'),
     'cron-silver' => array('GET'),
@@ -252,6 +310,99 @@ try {
         $stmt = lumi_db()->prepare('DELETE FROM gear_tags WHERE serial = ?');
         $stmt->execute(array($serial));
         lumi_respond(200, array('ok' => true));
+    }
+
+    if ($route === 'goals' && $method === 'GET') {
+        $ctx = lumi_goal_context();
+        $rows = lumi_db()->query('SELECT * FROM goals ORDER BY id')->fetchAll();
+        $out = array();
+        foreach ($rows as $row) {
+            $out[] = lumi_goal_view(lumi_goal_from_row($row), $ctx);
+        }
+        lumi_respond(200, $out);
+    }
+
+    if ($route === 'goals' && $method === 'POST') {
+        $body = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($body)) {
+            lumi_respond(400, array('error' => 'invalid json'));
+        }
+        $check = lumi_goal_check($body);
+        if (isset($check['error'])) {
+            lumi_respond(400, array('error' => $check['error']));
+        }
+        $pdo = lumi_db();
+        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $ctx = lumi_goal_context();
+        if (isset($body['id'])) {
+            // Edit (checklist ticks, title, amounts, levels). The type, and a gear goal's job and slot, stay
+            // as they were, because the start refine belongs to that piece.
+            $id = $body['id'];
+            if (!is_int($id) || $id < 1) {
+                lumi_respond(400, array('error' => 'invalid id'));
+            }
+            $stmt = $pdo->prepare('SELECT * FROM goals WHERE id = ?');
+            $stmt->execute(array($id));
+            $row = $stmt->fetch();
+            if (!$row) {
+                lumi_respond(404, array('error' => 'not found'));
+            }
+            $stored = lumi_goal_from_row($row);
+            if ($stored['type'] !== $check['type']) {
+                lumi_respond(400, array('error' => 'a goal keeps its type'));
+            }
+            if ($check['type'] === 'gear' && ($stored['target']['job'] !== $check['target']['job']
+                || $stored['target']['slot'] !== $check['target']['slot'])) {
+                lumi_respond(400, array('error' => 'gear job and slot cannot change, add a new goal instead'));
+            }
+            $pdo->prepare('UPDATE goals SET title = ?, target = ?, updated_at = ? WHERE id = ?')
+                ->execute(array($check['title'], json_encode($check['target']), $now, $id));
+        } else {
+            $start = null;
+            if ($check['type'] === 'gear') {
+                // The refine worn now is the start; without the job's gear it cannot be recorded
+                $snap = isset($ctx['snapshots'][$check['target']['job']]) ? $ctx['snapshots'][$check['target']['job']] : null;
+                if ($snap === null) {
+                    lumi_respond(409, array('error' => 'no saved gear for this job yet', 'code' => 'no_snapshot'));
+                }
+                $start = json_encode(array('refine' => lumi_worn_refine($snap, $check['target']['slot'])));
+            }
+            $pdo->prepare('INSERT INTO goals (type, title, target, start, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute(array($check['type'], $check['title'], json_encode($check['target']), $start, $now, $now));
+            $id = (int) $pdo->lastInsertId();
+        }
+        $stmt = $pdo->prepare('SELECT * FROM goals WHERE id = ?');
+        $stmt->execute(array($id));
+        lumi_respond(200, lumi_goal_view(lumi_goal_from_row($stmt->fetch()), $ctx));
+    }
+
+    if ($route === 'goals' && $method === 'DELETE') {
+        $id = isset($_GET['id']) ? $_GET['id'] : '';
+        if (!is_string($id) || preg_match('/^[1-9][0-9]{0,9}$/D', $id) !== 1) {
+            lumi_respond(400, array('error' => 'invalid id'));
+        }
+        lumi_db()->prepare('DELETE FROM goals WHERE id = ?')->execute(array((int) $id));
+        lumi_respond(200, array('ok' => true));
+    }
+
+    if ($route === 'refine-rates' && $method === 'GET') {
+        // (object) keeps an empty set as {} (an empty PHP array would send [])
+        lumi_respond(200, (object) lumi_refine_rates_load());
+    }
+
+    if ($route === 'refine-rates' && $method === 'POST') {
+        $body = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($body)) {
+            lumi_respond(400, array('error' => 'invalid json'));
+        }
+        $check = lumi_refine_rates_check($body);
+        if (isset($check['error'])) {
+            lumi_respond(400, array('error' => $check['error']));
+        }
+        // The whole object is replaced: a level left blank in the app is removed here
+        $stmt = lumi_db()->prepare('INSERT OR REPLACE INTO settings (key, json, updated_at) VALUES (?, ?, ?)');
+        $stmt->execute(array('refine_rates', json_encode($check['rates']), gmdate('Y-m-d\TH:i:s\Z')));
+        lumi_respond(200, (object) $check['rates']);
     }
 } catch (Throwable $e) {
     // Log the real reason on the server, but send the app only a generic message

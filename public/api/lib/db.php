@@ -55,6 +55,23 @@ function lumi_db() {
         json TEXT NOT NULL,
         updated_at TEXT
     )');
+    // Goal Coach goals (lib/goals.php). target and start are JSON; start is only set for gear goals
+    // (the refine worn when the goal was made).
+    $pdo->exec('CREATE TABLE IF NOT EXISTS goals (
+        id INTEGER PRIMARY KEY,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL,
+        target TEXT NOT NULL,
+        start TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )');
+    // Small app-wide settings as JSON. Used for refine_rates: level => success percent, entered by hand.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        json TEXT NOT NULL,
+        updated_at TEXT
+    )');
 
     // INSERT OR IGNORE keeps any template the user has already edited
     $templates = require __DIR__ . '/seed-templates.php';

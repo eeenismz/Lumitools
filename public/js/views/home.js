@@ -1,5 +1,5 @@
-/* Home: the insight dashboard. Silver net for the chosen window (24h | 72h), the top Silver leak (24h), refine cost, the upgrade hint
-   (best DEF spare), Build Check score, last synced. Data: Lumi.load (character, cache first) and Lumi.loadSilver
+/* Home: the insight dashboard. Silver net for the chosen window (24h | 72h), the top Silver leak (24h), refine cost, the top
+   goal (Goal Coach), the upgrade hint (best DEF spare), Build Check score, last synced. Data: Lumi.load (character, cache first) and Lumi.loadSilver
    (Silver, cached per window). Registered as window.LumiViews.home(root). */
 (function () {
   'use strict';
@@ -14,6 +14,7 @@
     var L = window.Lumi;
     var snap = null;    // last Lumi.load result (character, templates, tags)
     var silver = null;  // last Lumi.loadSilver result for the window shown
+    var goals = null;   // last Lumi.loadGoals result (the top goal card)
     var hours = L.getWindow();
     var body = el('div', { class: 'stack' });
 
@@ -23,13 +24,18 @@
     root.appendChild(seg.node);
     root.appendChild(body);
 
-    function redraw() { draw(body, snap, silver, hours, retry); }
+    function redraw() { draw(body, snap, silver, hours, retry, goals); }
 
     function retry() { L.loadSilver(hours, onSilver); }
 
     function onSilver(d) {
       if (d.hours !== hours) return; // answer for a window the user already left
       silver = d;
+      redraw();
+    }
+
+    function onGoals(d) {
+      goals = d;
       redraw();
     }
 
@@ -45,9 +51,10 @@
 
     L.load(null, function (d) { snap = d; redraw(); });
     L.loadSilver(hours, onSilver);
+    L.loadGoals(onGoals);
   }
 
-  function draw(body, snap, silver, hours, retry) {
+  function draw(body, snap, silver, hours, retry, goals) {
     var L = window.Lumi;
     body.textContent = '';
     if (!snap) {
@@ -69,6 +76,8 @@
     body.appendChild(header(s));
     body.appendChild(silverCard(silver, hours, retry));
     body.appendChild(statGrid(s, silver));
+    // The goals list loads on its own; the card waits for it (no skeleton, so nothing jumps when it arrives)
+    if (goals && goals.goals) body.appendChild(goalCard(goals.goals));
     body.appendChild(hintBlock(s));
     body.appendChild(buildCard(snap));
     body.appendChild(el('p', {
@@ -157,6 +166,32 @@
         el('p', { class: 'stat-num mono', text: L.num(reply.silverNow) }),
         el('p', { class: 'stat-note', text: s.area || '' })
       ])
+    ]);
+  }
+
+  // Top goal (see LumiGoals.top): title, progress bar with % text, the time line, and a link to the Goals screen.
+  // With no goals yet it says so and links to Goals too.
+  function goalCard(list) {
+    var G = window.LumiGoals;
+    var g = G.top(list);
+    if (!g) {
+      return el('section', { class: 'card', 'aria-labelledby': 'home-goal' }, [
+        el('p', { class: 'eyebrow', text: 'Top goal' }),
+        el('p', { id: 'home-goal', class: 'muted small', text: 'No goals yet.' }),
+        el('a', { class: 'btn btn--block', href: '#goals', text: 'Set a goal >' })
+      ]);
+    }
+    return el('section', { class: 'card stack', 'aria-labelledby': 'home-goal' }, [
+      el('p', { class: 'eyebrow', text: 'Top goal' }),
+      el('p', { id: 'home-goal', text: g.title }),
+      el('div', { class: 'goal-bar' }, [
+        el('div', { class: 'bar', 'aria-hidden': 'true' }, [
+          el('i', { style: 'width:' + Math.round((typeof g.progress === 'number' ? g.progress : 0) * 100) + '%' })
+        ]),
+        el('p', { class: 'mono small', text: G.pctText(g.progress) })
+      ]),
+      el('p', { class: 'muted small', text: G.etaLine(g) || G.describe(g) }),
+      el('a', { class: 'btn btn--block', href: '#goals', text: 'See Goals >' })
     ]);
   }
 

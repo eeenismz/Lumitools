@@ -78,6 +78,15 @@
     },
     deleteTag: function (serial) {
       return request('route=tags&serial=' + encodeURIComponent(serial), { method: 'DELETE' });
-    }
+    },
+    // Goal Coach. goals() is the list with progress and estimates; saveGoal() creates a goal, or edits one when
+    // the body has an id; both resolve the saved goal. Refine rates: an object of level => percent.
+    goals: function () { return request('route=goals'); },
+    saveGoal: function (goal) { return request('route=goals', { method: 'POST', body: goal }); },
+    deleteGoal: function (id) {
+      return request('route=goals&id=' + encodeURIComponent(id), { method: 'DELETE' });
+    },
+    refineRates: function () { return request('route=refine-rates'); },
+    saveRefineRates: function (rates) { return request('route=refine-rates', { method: 'POST', body: rates }); }
   };
 })();

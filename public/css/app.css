@@ -359,7 +359,7 @@ details summary{min-height:var(--tap);display:flex;align-items:center;cursor:poi
 /* Gear search: filters (native selects, 48px), result rows (64px), best-spare rows */
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2) var(--s3)}
 .filters .field{min-width:0}
-.filters select{appearance:none;min-height:48px;width:100%;padding:0 32px 0 var(--s3);border:1px solid var(--line);
+.filters select,.goal-form select{appearance:none;min-height:48px;width:100%;padding:0 32px 0 var(--s3);border:1px solid var(--line);
   border-radius:var(--radius-sm);background-color:var(--surface-2);color:var(--text);font:inherit;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a3abd1' stroke-width='2'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 12px center}
@@ -374,3 +374,21 @@ details summary{min-height:var(--tap);display:flex;align-items:center;cursor:poi
 .delta--up{background:var(--ok);color:var(--bg)}
 .delta--down{background:var(--surface-2);color:var(--neg);border:1px solid var(--neg)}
 .delta--same{background:var(--surface-2);color:var(--muted)}
+
+/* ---------------------------------------------------------------------------
+   Goal Coach: goal cards (Goals screen), the top goal card (Home), checklist rows, the add-goal form and the
+   refine rate boxes (Settings). Tap targets are 44px or more; the rate grid stays 2 columns down to 320px.
+   --------------------------------------------------------------------------- */
+.goal-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3)}
+.goal-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);flex-wrap:wrap}
+.goal-title{min-width:0;overflow-wrap:anywhere}
+.goal-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2);align-items:center}
+.goal-bar p{text-align:right}
+.check-list{list-style:none;margin:0;padding:0}
+.check-row{display:flex;align-items:flex-start;gap:var(--s3);min-height:var(--tap);padding:var(--s2) 0;cursor:pointer}
+.check-row input{flex:none;width:24px;height:24px;margin:2px 0 0;accent-color:var(--accent)}
+.check-row span{min-width:0;overflow-wrap:anywhere}
+.check-row.is-done span{text-decoration:line-through;color:var(--muted)}
+.goal-form textarea.input{min-height:120px;padding:var(--s2) var(--s3);resize:vertical}
+.rate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s3)}
+.rate-grid .field{min-width:0}

@@ -1,8 +1,8 @@
 # Lumitools
 
-A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, and each piece's location and trade history. Goal coach and Discord digest are planned.
+A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). A Discord digest is planned.
 
-Screens: **Home** (insights), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Settings** (token, data source).
+Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates).
 
 ## Local dev
 
@@ -18,7 +18,7 @@ Screens: **Home** (insights), **Gear** (worn set, Blood Lord tags, search), **Si
 All tests use fictional data only.
 
 - Browser: open `tests/buildcheck.html` and `tests/gearsearch.html` under http://localhost:8888/workplaces/lumitools/. Each shows `N passed, M failed`.
-- PHP: `php tests/normalize-test.php` (explorer → snapshot mapping) and `php tests/insights-test.php` (gear info, Silver window, daily farm).
+- PHP: `php tests/normalize-test.php` (explorer → snapshot mapping), `php tests/insights-test.php` (gear info, Silver window, daily farm) and `php tests/goals-test.php` (Goal Coach progress, refine cost, estimates, validation).
 
 ## Build
 
@@ -117,6 +117,24 @@ A kind is flagged as a leak when its 24 h spend is at least 5,000 Silver AND mor
 To switch the server: edit `/var/www/private/lumitools.env` with `sudo nano`, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<your character>`. No reload is needed (PHP reads the file on every request).
 
 Test the mapping with `php tests/normalize-test.php` (fictional fixture only).
+
+## Goal Coach
+
+The Goals screen tracks four kinds of goal. Progress comes from the saved character data. Estimates are Silver only: materials are not counted.
+
+- **Silver**: an amount of Silver. Progress is Silver now over the amount.
+- **Gear refine**: one refine level on one gear slot of one job. The start is the refine worn when the goal was made. Progress runs from that start to the target.
+- **Level**: base level or job level. Progress only, no estimate.
+- **Checklist**: 1 to 30 items you tick by hand. Progress only, no estimate.
+
+How the time estimate works (Silver and gear goals):
+
+- Daily farm = the median of the farm figure for the last 7 saved days (needs 3 days with a figure, and a median above 0). Farm comes from the daily Silver cron.
+- Silver needed for a refine = attempts x Silver per attempt. Silver per attempt is the total refine spend divided by the refine attempts in the saved days (or the newest cached 24 h window when no saved day has refines yet).
+- Attempts for each level, from the refine worn now up to the target: best = 1 try, expected = 1 / chance, worst = the 90th-percentile number of tries. The chance is the level's success rate.
+- Days = Silver needed / daily farm, rounded up to 0.1 day. The date shown is the Thailand date of the expected days from now.
+
+Refine success rates are entered by hand in Settings (one box per level, +1 to +20, blank = unknown). The gear estimate says "Add refine success rates in Settings" until every level it needs has a rate. Without 3 days of saved Silver history there is no day estimate.
 
 ## Updating the app
 

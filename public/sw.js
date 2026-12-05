@@ -24,6 +24,7 @@ var SHELL = [
   'js/views/silver.js',
   'js/views/gear-sheet.js',
   'js/views/settings.js',
+  'js/views/goals.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',

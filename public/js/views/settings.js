@@ -1,5 +1,5 @@
 /* Settings: access token (localStorage 'lumi.token', masked by default), read-only character name,
-   data source status, and "Clear cached data" with a confirm step.
+   data source status, "Clear cached data" with a confirm step, and the refine success rates for Goal Coach.
    Registered as window.LumiViews.settings(root). The route moves focus to the h1, not the token input. */
 (function () {
   'use strict';
@@ -133,6 +133,78 @@
       el('div', { class: 'stack' }, [clearBtn, confirmBox])
     ]));
 
+    // Refine success rates for Goal Coach estimates: one box per level. The box +N is the percent chance to go from
+    // +(N-1) to +N. Blank = unknown. The whole set is saved at once, so a blank box removes that level.
+    var rateInputs = {};
+    var rateMsg = el('p', { class: 'small muted', text: '' });
+    var rateGrid = el('div', { class: 'rate-grid' });
+    for (var lv = 1; lv <= 20; lv++) {
+      rateInputs[lv] = el('input', {
+        id: 'rate-' + lv, class: 'input', type: 'number', inputmode: 'decimal', min: '0.01', max: '100', step: 'any',
+        autocomplete: 'off', 'aria-describedby': 'rates-help'
+      });
+      rateGrid.appendChild(el('div', { class: 'field' }, [el('label', { class: 'label', 'for': 'rate-' + lv, text: '+' + lv }), rateInputs[lv]]));
+    }
+    root.appendChild(el('section', { class: 'card stack', 'aria-labelledby': 'set-rates' }, [
+      el('h2', { id: 'set-rates', text: 'Refine success rates' }),
+      el('p', { id: 'rates-help', class: 'muted small', text: 'Used for the Goal Coach refine estimates. Enter the percent chance per attempt, as the game shows it. Blank = unknown.' }),
+      rateGrid,
+      el('button', { type: 'button', class: 'btn btn--primary btn--block', text: 'Save rates', on: { click: saveRates } }),
+      rateMsg
+    ]));
+
+    // Fills the boxes from a rates object (level => percent). Missing levels are left blank.
+    function fillRates(rates) {
+      Object.keys(rateInputs).forEach(function (k) {
+        var v = rates ? rates[k] : undefined;
+        rateInputs[k].value = typeof v === 'number' ? String(v) : '';
+      });
+    }
+
+    // Loads the saved rates. Only after the server answered (the token check), so offline keeps what is on screen.
+    function loadRates() {
+      api.refineRates().then(function (rates) {
+        fillRates(rates);
+        rateMsg.textContent = '';
+      }).catch(function (err) {
+        rateMsg.textContent = L.errorText(err);
+      });
+    }
+
+    // Checks every box before saving: blank is fine, anything else must be a percent above 0 and up to 100.
+    function saveRates() {
+      var rates = {};
+      var bad = null;
+      Object.keys(rateInputs).forEach(function (k) {
+        var v = rateInputs[k].value.trim();
+        if (v === '') return;
+        var n = Number(v);
+        if (!isFinite(n) || n <= 0 || n > 100) {
+          if (bad === null) bad = k;
+          return;
+        }
+        rates[k] = n;
+      });
+      if (bad !== null) {
+        rateMsg.textContent = 'Level +' + bad + ': enter a percent above 0 and up to 100, or leave it blank.';
+        rateInputs[bad].focus();
+        return;
+      }
+      if (!navigator.onLine) {
+        rateMsg.textContent = 'Offline: rates can be saved when you are back online.';
+        return;
+      }
+      api.saveRefineRates(rates).then(function (saved) {
+        fillRates(saved);
+        rateMsg.textContent = 'Rates saved.';
+        L.announce('Refine rates saved.');
+      }).catch(function (err) {
+        var text = L.errorText(err);
+        rateMsg.textContent = text;
+        L.announce(text);
+      });
+    }
+
     // Days of server history: read from the cached Silver reply (72h first, then 24h; same rows).
     Promise.resolve(window.LumiStore.get('silver:72')).then(function (c) {
       return c && c.reply && c.reply.days ? c : window.LumiStore.get('silver:24');
@@ -204,6 +276,14 @@
         tokenMsg.textContent = L.errorText(data.error);
       } else if (data.source === 'network') {
         tokenMsg.textContent = 'Connected. Token accepted.';
+      }
+      // Rates load once the server has accepted the token
+      if (data.needToken) {
+        rateMsg.textContent = 'Add a token above to load and save rates.';
+      } else if (data.source === 'network') {
+        loadRates();
+      } else if (!navigator.onLine) {
+        rateMsg.textContent = 'Offline: rates load when you are back online.';
       }
     }
 
