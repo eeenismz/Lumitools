@@ -18,9 +18,10 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 
 - v2 screens (design-system/lumitools-v2.md): tabs Home, Gear, Silver, Settings; Home insights (Silver net and derived farm income, biggest cost, refine cost per attempt, upgrade hint, Build Check); Gear search and best spare per slot; one-tap Blood Lord tagging with Undo; gear sheet History and Where-is-it from the explorer; Silver tracker (spend by kind, player in/out, daily trend via cron-silver); Remove token in Settings; SHELL_VERSION v5; tests: normalize 28, insights 17, gearsearch 41, buildcheck 29 pass
 - Deployed v2 and real data to estains-tech.com/apps/lumitools/: DATA_PROVIDER=explorer, SHELL_VERSION v5 live, private folders 403, daily cron-silver job on cron-job.org (checked 2026-12-04)
+- Silver Tracker finish: cron-poll route (hourly Silver points), Today hourly chart with gaps, stacked daily bars (farm, player income, spend), leak alerts (> 2x 7-day average and >= 5,000) on Silver and Home; insights tests 40 pass
 
 ## In Progress
-- (nothing)
+- Autopilot run (2026-12-05): M1 Silver Tracker finish, M2 Goal Coach, M3 Discord Digest ingest + screen, M4 Polish (export) + review
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)

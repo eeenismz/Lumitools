@@ -71,5 +71,72 @@ check('first day has no farm', $d[0]['farm'], null);
 check('second day farm', $d[1]['farm'], 29500);
 check('gap day -> no farm', $d[2]['farm'], null);
 
+// --- silver hourly (now = 2026-12-05 10:30 Thailand time)
+$now = strtotime('2026-12-05T03:30:00Z');
+$points = array(
+    array('at' => '2026-12-04T16:59:00Z', 'silver' => 999), // 23:59 the day before: ignored
+    array('at' => '2026-12-04T17:00:00Z', 'silver' => 90),  // 00:00 exactly: hour 0
+    array('at' => '2026-12-04T17:50:00Z', 'silver' => 120), // later in hour 0: wins
+    array('at' => '2026-12-04T19:05:00Z', 'silver' => 200), // 02:05
+    array('at' => '2026-12-05T03:20:00Z', 'silver' => 300), // 10:20, current hour
+    array('at' => '2026-12-05T04:10:00Z', 'silver' => 400), // 11:10, after now: ignored
+);
+$h = lumi_silver_hourly($points, $now);
+check('hourly 24 entries', count($h), 24);
+check('hourly hour numbering', $h[23]['hour'], 23);
+check('hourly last point in hour wins', $h[0]['silver'], 120);
+check('hourly gap is null', $h[1]['silver'], null);
+check('hourly later hour', $h[2]['silver'], 200);
+check('hourly current hour', $h[10]['silver'], 300);
+check('hourly future hours null', $h[11]['silver'], null);
+check('hourly no points -> all null', lumi_silver_hourly(array(), $now)[10]['silver'], null);
+
+// --- silver leaks (fictional kinds and amounts)
+$days = array(
+    array('day' => '2026-12-01', 'byKind' => array(array('how' => 'repair', 'silver' => 4000, 'count' => 2), array('how' => 'refine', 'silver' => 2000, 'count' => 4))),
+    array('day' => '2026-12-02', 'byKind' => array(array('how' => 'repair', 'silver' => 6000, 'count' => 3), array('how' => 'npc_buy', 'silver' => 15000, 'count' => 5))),
+    array('day' => '2026-12-03', 'byKind' => array(array('how' => 'repair', 'silver' => 5000, 'count' => 2), array('how' => 'refine', 'silver' => 1000, 'count' => 2))),
+);
+$byKind24h = array(
+    array('how' => 'repair', 'silver' => 24800, 'count' => 9),  // avg 5000: 4.96 -> 5.0x, flagged
+    array('how' => 'refine', 'silver' => 3000, 'count' => 3),   // avg 1000 but under 5000: not flagged
+    array('how' => 'mail', 'silver' => 6000, 'count' => 2),     // never seen before: flagged, ratio null
+    array('how' => 'npc_buy', 'silver' => 10000, 'count' => 2), // avg 5000: exactly 2x, not flagged
+    array('how' => 'shop', 'silver' => 4000, 'count' => 4),     // no history but under 5000: not flagged
+);
+$leaks = lumi_silver_leaks($byKind24h, $days);
+check('leaks flagged count', count($leaks), 2);
+check('leaks no usual spend first', $leaks[0], array('how' => 'mail', 'silver' => 6000, 'average' => 0, 'ratio' => null));
+check('leaks repair ratio', $leaks[1], array('how' => 'repair', 'silver' => 24800, 'average' => 5000, 'ratio' => 5.0));
+check('leaks need 3 days', lumi_silver_leaks($byKind24h, array_slice($days, 0, 2)), array());
+$long = array(array('day' => 'old', 'byKind' => array(array('how' => 'repair', 'silver' => 70000, 'count' => 9))));
+for ($i = 0; $i < 7; $i++) {
+    $long[] = array('day' => 'd' . $i, 'byKind' => array(array('how' => 'repair', 'silver' => 5000, 'count' => 1)));
+}
+check('leaks use last 7 days only', lumi_silver_leaks(array(array('how' => 'repair', 'silver' => 24800, 'count' => 9)), $long)[0]['average'], 5000);
+// refine: 15000 vs average 1000 = 15.0x, so it sorts above repair (5.0x), below the null-ratio mail
+$sorted = lumi_silver_leaks(array(
+    array('how' => 'repair', 'silver' => 24800, 'count' => 9),
+    array('how' => 'refine', 'silver' => 15000, 'count' => 10),
+    array('how' => 'mail', 'silver' => 6000, 'count' => 2),
+), $days);
+check('leaks sorted by ratio desc', array_column($sorted, 'how'), array('mail', 'refine', 'repair'));
+
+// --- QA edge cases: hourly and leaks
+$h2 = lumi_silver_hourly(array(array('at' => '2026-12-04T17:00:00Z', 'silver' => 5), array('at' => 'garbage', 'silver' => 9), array('silver' => 9)), strtotime('2026-12-04T17:00:00Z'));
+check('hourly just after Thai midnight: hour 0 only', array($h2[0]['silver'], $h2[1]['silver']), array(5, null));
+$h3 = lumi_silver_hourly(array(array('at' => '2026-12-05T16:59:59Z', 'silver' => 7)), strtotime('2026-12-05T16:59:59Z'));
+check('hourly 23:59:59 Thai lands in hour 23', $h3[23]['silver'], 7);
+$h4 = lumi_silver_hourly(array(array('at' => '2026-12-05T17:00:00Z', 'silver' => 7)), strtotime('2026-12-05T16:59:59Z'));
+check('hourly next Thai day point ignored', $h4[23]['silver'], null);
+$h5 = lumi_silver_hourly(array(array('at' => '2026-12-04T17:10:00Z', 'silver' => 1), array('at' => '2026-12-04T17:10:00Z', 'silver' => 2)), strtotime('2026-12-04T18:00:00Z'));
+check('hourly same timestamp: later row wins', $h5[0]['silver'], 2);
+$d3 = array_slice($days, 0, 3);
+check('leaks exactly 5000 and over 2x avg flagged', count(lumi_silver_leaks(array(array('how' => 'mail', 'silver' => 5000, 'count' => 1)), $d3)), 1);
+check('leaks 4999 not flagged', lumi_silver_leaks(array(array('how' => 'mail', 'silver' => 4999, 'count' => 1)), $d3), array());
+check('leaks empty 24h list', lumi_silver_leaks(array(), $d3), array());
+check('leaks non-array days', lumi_silver_leaks(array(array('how' => 'mail', 'silver' => 9000)), null), array());
+check('leaks negative silver uses magnitude', lumi_silver_leaks(array(array('how' => 'mail', 'silver' => -6000, 'count' => 1)), $d3)[0]['silver'], 6000);
+
 echo "$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

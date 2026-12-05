@@ -313,10 +313,38 @@ h1,h2{font-size:var(--fs-lg);font-weight:700}
 .spend-row{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
 .spend-row .bar{grid-column:1/-1}
 .spend-meta{font-size:var(--fs-sm);color:var(--muted)}
-.trend{display:flex;align-items:flex-end;gap:4px;height:96px;margin:0;padding:var(--s2) 0;list-style:none;border-bottom:1px solid var(--line)}
-.trend>li{flex:1;list-style:none;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;height:var(--h)}
-.trend>li.neg{background:var(--warn)}   /* day with negative farm (also said in the li aria-label) */
 .trend-labels{display:flex;justify-content:space-between;font:var(--fs-xs) var(--mono);color:var(--muted)}
+
+/* Silver leak alert (warn colour, same left rule as the other cards) */
+.card--warn{border-left:4px solid var(--warn)}
+
+/* Today's Silver: hourly line chart (inline SVG, viewBox 320 x 150). Text in the chart is drawn in --muted. */
+.hourly{display:block;width:100%;height:auto}
+.hourly .grid{stroke:var(--line);stroke-width:1}
+.hourly text{fill:var(--muted);font:12px var(--mono)}
+.hourly .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.hourly .dot{fill:var(--accent)}
+
+/* Daily bars: one column per day. Income (player income, farm) above the axis, spend below it.
+   Heights are set in px by the view, on one scale shared by all days in the range. */
+:root{ --recv:#93c5fd; }
+.daybars{display:flex;margin:0;padding:var(--s2) 0 0;list-style:none}
+.daybar{flex:1 1 0;min-width:0;padding:0 1px;display:flex;flex-direction:column}
+.daybar-up{display:flex;flex-direction:column;justify-content:flex-end}
+.daybar-down{border-top:1px solid var(--muted)}   /* the axis */
+.seg-recv,.seg-farm,.seg-spend{display:block;width:100%;min-height:0}
+.seg-recv{background:var(--recv);border-radius:2px 2px 0 0}
+.seg-farm{background:var(--accent);border-radius:2px 2px 0 0}
+.seg-spend{background:var(--neg);border-radius:0 0 2px 2px}
+/* Farm not known for that day: a dashed line on the axis, not a zero-height bar */
+.gap-mark{display:block;height:0;border-top:2px dashed var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);margin:0;padding:0;list-style:none;font-size:var(--fs-sm);color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:var(--s1)}
+.legend .gap-mark{width:12px}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px}
+.sw-farm{background:var(--accent)}
+.sw-recv{background:var(--recv)}
+.sw-spend{background:var(--neg)}
 .receipt-list{list-style:none;margin:0;padding:0}
 .receipt{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--line)}
 .receipt .spend-meta{grid-column:1/-1}

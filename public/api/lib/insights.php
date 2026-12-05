@@ -140,3 +140,81 @@ function lumi_silver_window($w, $hours, $start = null) {
         'receipts' => $receipts,
     );
 }
+
+// Silver points of the current Thailand day ($points: rows with at (ISO UTC) and silver) -> 24 hourly values
+// for the Silver chart. Each hour keeps its LAST point. An hour without one is null (a gap: never interpolated),
+// and so is every hour after the current one. Thailand has no DST, so an hour is a whole hour past local midnight.
+function lumi_silver_hourly($points, $nowTs) {
+    $tz = new DateTimeZone('Asia/Bangkok');
+    $now = new DateTime('@' . (int) $nowTs);
+    $now->setTimezone($tz);
+    $dayStart = (new DateTime($now->format('Y-m-d') . ' 00:00:00', $tz))->getTimestamp();
+    $currentHour = (int) $now->format('G');
+    $latest = array_fill(0, 24, null); // hour => array(timestamp, silver) of the latest point in that hour
+    foreach ($points as $p) {
+        $ts = isset($p['at']) ? strtotime($p['at']) : false;
+        if ($ts === false) {
+            continue;
+        }
+        $hour = (int) floor(($ts - $dayStart) / 3600);
+        if ($hour < 0 || $hour > 23 || $hour > $currentHour) {
+            continue;
+        }
+        if ($latest[$hour] === null || $ts >= $latest[$hour][0]) {
+            $latest[$hour] = array($ts, (int) $p['silver']);
+        }
+    }
+    $out = array();
+    for ($h = 0; $h < 24; $h++) {
+        $out[] = array('hour' => $h, 'silver' => $latest[$h] === null ? null : $latest[$h][1]);
+    }
+    return $out;
+}
+
+// Spend leaks: kinds whose silver in the last 24 h is far above a usual day.
+// $byKind24h = the window's byKind list (how, silver, count). $dayRows = saved days, oldest first (lumi_silver_days).
+// Needs at least 3 saved days; only the last 7 count. A day without the kind counts as 0 in the average.
+// Flagged when silver >= 5000 AND silver > 2 x average. A kind with no usual spend (average 0) is flagged
+// too when it is >= 5000, and its ratio is null. Result: flagged kinds, no usual spend first, then biggest ratio.
+function lumi_silver_leaks($byKind24h, $dayRows) {
+    $days = is_array($dayRows) ? array_slice($dayRows, -7) : array();
+    if (count($days) < 3) {
+        return array();
+    }
+    // Total silver per kind over those days. Amounts are compared as magnitudes, like the Silver screen shows them.
+    $sumByHow = array();
+    foreach ($days as $d) {
+        foreach (isset($d['byKind']) && is_array($d['byKind']) ? $d['byKind'] : array() as $k) {
+            $how = isset($k['how']) ? (string) $k['how'] : '';
+            $amount = abs(isset($k['silver']) ? (int) $k['silver'] : 0);
+            $sumByHow[$how] = (isset($sumByHow[$how]) ? $sumByHow[$how] : 0) + $amount;
+        }
+    }
+    $n = count($days);
+    $leaks = array();
+    foreach ($byKind24h as $k) {
+        $how = isset($k['how']) ? (string) $k['how'] : '';
+        $silver = abs(isset($k['silver']) ? (int) $k['silver'] : 0);
+        $avg = (isset($sumByHow[$how]) ? $sumByHow[$how] : 0) / $n;
+        // Average 0: any amount is more than 2 x 0, so only the 5000 floor applies.
+        if ($silver < 5000 || $silver <= 2 * $avg) {
+            continue;
+        }
+        $leaks[] = array(
+            'how' => $how,
+            'silver' => $silver,
+            'average' => (int) round($avg),
+            'ratio' => $avg > 0 ? round($silver / $avg, 1) : null,
+        );
+    }
+    // INF stands in for a null ratio so "no usual spend" sorts first
+    usort($leaks, function ($a, $b) {
+        $ra = $a['ratio'] === null ? INF : $a['ratio'];
+        $rb = $b['ratio'] === null ? INF : $b['ratio'];
+        if ($ra === $rb) {
+            return 0;
+        }
+        return $ra < $rb ? 1 : -1;
+    });
+    return $leaks;
+}

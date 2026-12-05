@@ -1,4 +1,4 @@
-/* Home: the insight dashboard. Silver net for the chosen window (24h | 72h), refine cost, the upgrade hint
+/* Home: the insight dashboard. Silver net for the chosen window (24h | 72h), the top Silver leak (24h), refine cost, the upgrade hint
    (best DEF spare), Build Check score, last synced. Data: Lumi.load (character, cache first) and Lumi.loadSilver
    (Silver, cached per window). Registered as window.LumiViews.home(root). */
 (function () {
@@ -108,6 +108,15 @@
     S.netNodes(reply, hours).forEach(function (node) { section.appendChild(node); });
     var farm = S.farmNode(reply);
     if (farm) section.appendChild(farm);
+
+    // Top leak only (the server sorts the list by ratio). Leaks are 24 h figures, so only the 24 h window shows them.
+    var leak = (reply.leaks || [])[0];
+    if (hours === 24 && leak) {
+      section.appendChild(el('p', { class: 'stat-note' }, [
+        'Leak: ' + S.leakText(leak) + ' ',
+        el('a', { href: '#silver', text: 'See Silver >' })
+      ]));
+    }
 
     var spend = S.spendRows(reply);
     var top = spend.rows[0];

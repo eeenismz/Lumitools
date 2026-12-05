@@ -54,8 +54,8 @@ function lumi_tag_out($row) {
 }
 
 $route = isset($_GET['route']) && is_string($_GET['route']) ? $_GET['route'] : '';
-// The daily cron job (cron-job.org) has its own token, so the app token never has to leave the phone.
-if ($route === 'cron-silver') {
+// The cron jobs (cron-job.org) have their own token, so the app token never has to leave the phone.
+if ($route === 'cron-silver' || $route === 'cron-poll') {
     lumi_require_token('CRON_TOKEN', 'HTTP_X_CRON_TOKEN');
 } else {
     lumi_require_token();
@@ -72,6 +72,7 @@ $allowed = array(
     'gear-info' => array('GET'),
     'silver' => array('GET'),
     'cron-silver' => array('GET'),
+    'cron-poll' => array('GET'),
 );
 if (!isset($allowed[$route])) {
     lumi_respond(404, array('error' => 'not found'));
@@ -107,7 +108,7 @@ try {
     }
 
     // Routes below need real data: with the mock provider they answer 409 code needs_explorer.
-    if (in_array($route, array('gear-info', 'silver', 'cron-silver'), true)
+    if (in_array($route, array('gear-info', 'silver', 'cron-silver', 'cron-poll'), true)
         && lumi_env('DATA_PROVIDER', 'mock') !== 'explorer') {
         lumi_respond(409, array('error' => 'needs real data', 'code' => 'needs_explorer'));
     }
@@ -140,6 +141,19 @@ try {
         $out = lumi_silver_window($w['data'], $hours, lumi_silver_point_after($since));
         $rows = lumi_db()->query('SELECT * FROM silver_days ORDER BY day DESC LIMIT 31')->fetchAll();
         $out['days'] = lumi_silver_days(array_reverse($rows));
+        // Today's Silver points (Thailand midnight onwards) for the hourly chart. ISO UTC strings sort as text.
+        $nowTs = time();
+        $tz = new DateTimeZone('Asia/Bangkok');
+        $dayStart = gmdate('Y-m-d\TH:i:s\Z', (new DateTime('today', $tz))->getTimestamp());
+        $pointStmt = lumi_db()->prepare('SELECT at, silver FROM silver_points WHERE at >= ? ORDER BY at');
+        $pointStmt->execute(array($dayStart));
+        $out['today'] = lumi_silver_hourly($pointStmt->fetchAll(), $nowTs);
+        // Leaks compare the 24 h against the usual days before today (today's row may exist after a manual cron run)
+        $todayDay = (new DateTime('now', $tz))->format('Y-m-d');
+        $past = array_values(array_filter($out['days'], function ($d) use ($todayDay) {
+            return $d['day'] < $todayDay;
+        }));
+        $out['leaks'] = $hours === 24 ? lumi_silver_leaks($out['byKind'], array_slice($past, -7)) : array();
         $out['fetchedAt'] = $w['fetchedAt'];
         $out['stale'] = $w['stale'];
         lumi_respond(200, $out);
@@ -165,6 +179,18 @@ try {
             $win['sent'], $win['received'], $now));
         lumi_record_silver_point($now, (int) $win['silverNow']);
         lumi_respond(200, array('ok' => true, 'day' => $day));
+    }
+
+    if ($route === 'cron-poll') {
+        // Hourly (cron-job.org): refreshes the snapshot if it is older than 5 min, which saves a Silver point
+        // for the hourly chart. Replies with the newest point.
+        lumi_provider()->getCurrentJob();
+        $latest = lumi_db()->query('SELECT at, silver FROM silver_points ORDER BY at DESC LIMIT 1')->fetch();
+        lumi_respond(200, array(
+            'ok' => true,
+            'at' => $latest ? $latest['at'] : null,
+            'silver' => $latest ? (int) $latest['silver'] : null,
+        ));
     }
 
     if ($route === 'templates') {

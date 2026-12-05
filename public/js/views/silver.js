@@ -1,5 +1,5 @@
 /* Silver screen: where silver went (spend by kind), what you earned (farm estimate), between-player transfers,
-   receipts and a daily farm trend. Data: Lumi.loadSilver (cached per window in IndexedDB, so it works offline).
+   receipts, a leak alert, today's hourly Silver and daily bars (farm, player income, spend). Data: Lumi.loadSilver (cached per window in IndexedDB, so it works offline).
    Registered as window.LumiViews.silver(root). Also exposes window.LumiSilver, the shared pieces Home uses.
    Money: spend is printed as a magnitude with a minus sign; farm, net and receipts use the signed value from the server. */
 (function () {
@@ -9,6 +9,8 @@
   var TOP_KINDS = 5;        // spend rows before the "Other" row
   var RECEIPT_PAGE = 20;    // newest receipts shown before "Show all"
   var TREND_RANGES = [7, 14, 30];
+  var HOURLY = { w: 320, h: 150, left: 40, right: 8, top: 8, bottom: 22 }; // today's chart, viewBox units
+  var DAYBAR_H = 120;       // total px of the daily bars: income above the axis + spend below it
   var COLLECTING = 'Collecting history — check back in 24 h';
   var FARM_NOTE = 'Farm income ≈ (silver now − silver at start) + paid to game + sent − received. ' +
     'The explorer cannot see monster, quest or NPC-sale income, so this is an estimate.';
@@ -100,6 +102,22 @@
     };
   }
 
+  // One leak as a sentence, shared by the Silver alert and the Home line. Leaks are always 24 h figures.
+  function leakText(l) {
+    var head = window.Lumi.kindLabel(l.how) + ' cost ' + num(l.silver) + ' in 24h — ';
+    return l.ratio === null
+      ? head + 'you usually spend none on it'
+      : head + Number(l.ratio).toFixed(1) + '× your daily average (' + num(l.average) + ')';
+  }
+
+  // Leak alert: one line per kind the server flagged (biggest ratio first).
+  function leakCard(leaks) {
+    return el('section', { class: 'card card--warn', role: 'note' }, [
+      el('p', { class: 'eyebrow', text: 'Leak alert' }),
+      el('div', { class: 'stack' }, leaks.map(function (l) { return el('p', { text: leakText(l) }); }))
+    ]);
+  }
+
   // Notice for a Silver load that failed. Returns a node or null (null = nothing extra to say).
   // Offline with a cached reply is covered by the offline banner; without one we say so here.
   function notice(d, retry) {
@@ -124,8 +142,83 @@
     farmNode: farmNode,
     spendRows: spendRows,
     refineStats: refineStats,
+    leakText: leakText,
     notice: notice
   };
+
+  // Hour label for the chart and the text summary: 'HH:00' (Thailand time, the server buckets by Thailand hour).
+  function hourLabel(h) { return ('0' + h).slice(-2) + ':00'; }
+
+  // Today's Silver as an inline SVG line: Thailand hours 0-23 on x, Silver on y. The line breaks at hours with no
+  // point (null is a gap, never interpolated); a lone point is drawn as a dot. Needs 2+ points (caller checks).
+  function hourlyNode(today) {
+    var L = window.Lumi;
+    var W = HOURLY.w;
+    var H = HOURLY.h;
+    var known = today.filter(function (h) { return isNum(h.silver); });
+    var lo = Math.min.apply(null, known.map(function (h) { return h.silver; }));
+    var hi = Math.max.apply(null, known.map(function (h) { return h.silver; }));
+    if (hi === lo) { lo -= 1; hi += 1; } // flat day: avoid dividing by zero; widening both ways draws it mid-height
+    function x(hour) { return HOURLY.left + hour / 23 * (W - HOURLY.left - HOURLY.right); }
+    function y(v) { return HOURLY.top + (hi - v) / (hi - lo) * (H - HOURLY.top - HOURLY.bottom); }
+
+    var svg = L.svgNode('svg', {
+      class: 'hourly', viewBox: '0 0 ' + W + ' ' + H, role: 'img', focusable: 'false',
+      'aria-label': 'Silver by hour, Thailand time, ' + known.length + ' of 24 hours with a reading'
+    });
+    // Top and bottom grid lines with their Silver values, then the hour labels.
+    [hi, lo].forEach(function (v) {
+      svg.appendChild(L.svgNode('line', { class: 'grid', x1: HOURLY.left, x2: W - HOURLY.right, y1: y(v), y2: y(v) }));
+      var t = L.svgNode('text', { x: HOURLY.left - 4, y: y(v) + 4, 'text-anchor': 'end' });
+      t.textContent = L.num(v);
+      svg.appendChild(t);
+    });
+    [0, 6, 12, 18, 23].forEach(function (hour) {
+      var t = L.svgNode('text', { x: x(hour), y: H - 6, 'text-anchor': hour === 0 ? 'start' : (hour === 23 ? 'end' : 'middle') });
+      t.textContent = hourLabel(hour);
+      svg.appendChild(t);
+    });
+
+    // Split the 24 hours into runs of consecutive points; each run is one line, a run of one is a dot.
+    var runs = [];
+    var cur = null;
+    today.forEach(function (h) {
+      if (!isNum(h.silver)) { cur = null; return; }
+      if (!cur) { cur = []; runs.push(cur); }
+      cur.push(h);
+    });
+    runs.forEach(function (run) {
+      if (run.length === 1) {
+        svg.appendChild(L.svgNode('circle', { class: 'dot', cx: x(run[0].hour), cy: y(run[0].silver), r: 3 }));
+        return;
+      }
+      var d = run.map(function (h, i) {
+        return (i ? 'L' : 'M') + x(h.hour).toFixed(1) + ' ' + y(h.silver).toFixed(1);
+      }).join(' ');
+      svg.appendChild(L.svgNode('path', { class: 'line', d: d }));
+    });
+    return svg;
+  }
+
+  // Today section: hourly chart plus a text summary for screen readers. Empty state under 2 points.
+  function todaySection(today) {
+    var L = window.Lumi;
+    var known = (today || []).filter(function (h) { return isNum(h.silver); });
+    var box = el('section', { class: 'stack', 'aria-labelledby': 'silver-today' }, [
+      el('h2', { id: 'silver-today', text: 'Today' })
+    ]);
+    if (known.length < 2) {
+      box.appendChild(el('p', { class: 'muted small', text: 'Needs hourly polling (cron-poll) — see README' }));
+      return box;
+    }
+    var first = known[0];
+    var last = known[known.length - 1];
+    box.appendChild(hourlyNode(today));
+    box.appendChild(el('p', { class: 'small muted', text: 'Silver today (Thailand time, by hour): first ' +
+      L.num(first.silver) + ' at ' + hourLabel(first.hour) + ', last ' + L.num(last.silver) + ' at ' +
+      hourLabel(last.hour) + '. ' + known.length + ' of 24 hours have a reading.' }));
+    return box;
+  }
 
   // One spend row: label and silver, share and count, then a CSS bar (role=img with the percent).
   function spendRow(r) {
@@ -206,7 +299,9 @@
       var err = notice(data, retry);
       if (err) body.appendChild(err);
 
+      if (reply.leaks && reply.leaks.length) body.appendChild(leakCard(reply.leaks));
       body.appendChild(statCard(reply));
+      body.appendChild(todaySection(reply.today || []));
 
       var spend = spendRows(reply);
       var moved = spend.total > 0 || (reply.receipts || []).length > 0;
@@ -288,7 +383,8 @@
       ]);
     }
 
-    // Daily farm bars. Shown after 3 saved days; 7d / 14d / 30d picker only when there are more than 7 rows.
+    // Daily bars: farm + player income above the axis, spend below it. Shown after 3 saved days;
+    // 7d / 14d / 30d picker only when there are more than 7 rows.
     function trendSection(days) {
       var box = el('section', { class: 'stack', 'aria-labelledby': 'silver-trend' });
       if (days.length < 3) {
@@ -300,8 +396,6 @@
       var range = options.indexOf(rangeDays) === -1 ? options[options.length - 1] : rangeDays;
       var shown = days.slice(-range);
       var withFarm = shown.filter(function (d) { return isNum(d.farm); });
-      var maxAbs = 0;
-      withFarm.forEach(function (d) { maxAbs = Math.max(maxAbs, Math.abs(d.farm)); });
 
       var head = [el('h2', { id: 'silver-trend', text: 'Last ' + shown.length + ' days' })];
       if (days.length > 7) {
@@ -315,17 +409,43 @@
       }
       box.appendChild(el('div', { class: 'stack' }, head));
 
-      // Bars: newest on the right. Days without a farm value are empty columns, labelled as such.
-      var bars = shown.map(function (d) {
-        var farm = isNum(d.farm) ? d.farm : null;
-        var pct = farm === null || !maxAbs ? 2 : Math.max(2, Math.round(Math.abs(farm) / maxAbs * 100));
-        return el('li', {
-          class: farm !== null && farm < 0 ? 'neg' : null,
-          style: '--h:' + pct + '%',
-          'aria-label': L.dayLabel(d.day) + ': farm ' + (farm === null ? 'not known' : L.signedNum(farm))
-        });
+      // Legend with text labels (colour is not the only signal). A dashed line means farm is not known for that day.
+      box.appendChild(el('ul', { class: 'legend' }, [
+        el('li', null, [el('i', { class: 'swatch sw-farm', 'aria-hidden': 'true' }), 'Farm (estimate)']),
+        el('li', null, [el('i', { class: 'swatch sw-recv', 'aria-hidden': 'true' }), 'Player income']),
+        el('li', null, [el('i', { class: 'swatch sw-spend', 'aria-hidden': 'true' }), 'Spend (paid to game)']),
+        el('li', null, [el('i', { class: 'gap-mark', 'aria-hidden': 'true' }), 'Farm not known'])
+      ]));
+
+      // One shared scale for every day in the range: the axis sits at the tallest income stack (farm + player income)
+      // and spend hangs below it. Days without a farm value get no farm bar, and the gap marker stands in for it.
+      var maxUp = 0;
+      var maxDown = 0;
+      shown.forEach(function (d) {
+        maxUp = Math.max(maxUp, (isNum(d.farm) && d.farm > 0 ? d.farm : 0) + (d.received || 0));
+        maxDown = Math.max(maxDown, d.paid || 0);
       });
-      box.appendChild(el('ol', { class: 'trend' }, bars));
+      var unit = maxUp + maxDown ? DAYBAR_H / (maxUp + maxDown) : 0;
+      var upPx = Math.round(maxUp * unit);
+      var downPx = Math.round(maxDown * unit);
+      var cols = shown.map(function (d) {
+        var farmKnown = isNum(d.farm);
+        var up = [];
+        // Income stack: player income on top, farm at the bottom next to the axis.
+        if (d.received > 0) up.push(el('i', { class: 'seg-recv', style: 'height:' + Math.round(d.received * unit) + 'px' }));
+        if (!farmKnown) up.push(el('i', { class: 'gap-mark' }));
+        else if (d.farm > 0) up.push(el('i', { class: 'seg-farm', style: 'height:' + Math.round(d.farm * unit) + 'px' }));
+        var down = d.paid > 0 ? [el('i', { class: 'seg-spend', style: 'height:' + Math.round(d.paid * unit) + 'px' })] : [];
+        return el('li', {
+          class: 'daybar',
+          'aria-label': L.dayLabel(d.day) + ': farm ' + (farmKnown ? L.signedNum(d.farm) : 'not known') +
+            ', player income ' + L.signedNum(d.received || 0) + ', spend ' + L.num(d.paid || 0)
+        }, [
+          el('div', { class: 'daybar-up', style: 'height:' + upPx + 'px' }, up),
+          el('div', { class: 'daybar-down', style: 'height:' + downPx + 'px' }, down)
+        ]);
+      });
+      box.appendChild(el('ol', { class: 'daybars' }, cols));
       box.appendChild(el('div', { class: 'trend-labels', 'aria-hidden': 'true' }, [
         el('span', { text: L.dayLabel(shown[0].day) }),
         el('span', { text: L.dayLabel(shown[shown.length - 1].day) })
@@ -334,10 +454,15 @@
       var total = 0;
       withFarm.forEach(function (d) { total += d.farm; });
       var best = withFarm.reduce(function (b, d) { return b === null || d.farm > b.farm ? d : b; }, null);
+      var income = 0;
+      var spent = 0;
+      shown.forEach(function (d) { income += d.received || 0; spent += d.paid || 0; });
       box.appendChild(el('p', { class: 'small muted', text: best
         ? 'Best day ' + L.signedNum(best.farm) + ' on ' + L.dayLabel(best.day) + ', average ' +
           L.signedNum(Math.round(total / withFarm.length)) + '.'
         : 'No farm values in this range yet.' }));
+      box.appendChild(el('p', { class: 'small muted', text: 'Over these ' + shown.length + ' days: player income +' +
+        L.num(income) + ', spend −' + L.num(spent) + '.' }));
       return box;
     }
 

@@ -102,6 +102,18 @@ With `DATA_PROVIDER=explorer`, the API reads `CHARACTER_NAME` from the Lumivara 
 2. In cron-job.org, create a job: URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-silver`, method GET, once a day at 23:55 (Asia/Bangkok; the run is saved under that date, so don't schedule it just after midnight), header `X-Cron-Token: <the token>`.
 3. Run it once with "Test run": the reply is `{"ok":true,"day":"YYYY-MM-DD"}`. Each run saves the 24 h before it under that Thailand date; farm income per day appears from the second day. A second run on the same date is skipped (`"skipped"` in the reply), because farm income assumes 24 h between rows. The cron token must differ from the app token.
 
+#### Hourly Silver points (for today's chart)
+
+The explorer only reports Silver now, so today's hourly chart needs a Silver point every hour. Add a second cron-job.org job:
+
+- URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-poll`, method GET, every hour (Asia/Bangkok), header `X-Cron-Token: <the same CRON_TOKEN>`.
+- Each run refreshes the snapshot (at most every 5 minutes, so it also saves a point) and replies `{"ok":true,"at":"...","silver":N}` with the newest point.
+- Without it, the Today section stays on "Needs hourly polling (cron-poll)" until two points exist for the day.
+
+#### Silver leak alert
+
+A kind is flagged as a leak when its 24 h spend is at least 5,000 Silver AND more than 2 times its daily average over the last 7 saved days (a day without the kind counts as 0). A kind with no usual spend is flagged when it is at least 5,000 (ratio shown as none). Needs 3 saved days; the Silver screen shows the alert at the top, and Home shows the top leak on the 24 h window. The rule lives in `lumi_silver_leaks()` (`public/api/lib/insights.php`).
+
 To switch the server: edit `/var/www/private/lumitools.env` with `sudo nano`, set `DATA_PROVIDER=explorer` and `CHARACTER_NAME=<your character>`. No reload is needed (PHP reads the file on every request).
 
 Test the mapping with `php tests/normalize-test.php` (fictional fixture only).
