@@ -22,10 +22,14 @@ Linear: Lumitools (https://linear.app/estains/project/lumitools-9735bfb6a46a)
 - Goal Coach: goals in SQLite (Silver, gear refine, level, checklist), Goals tab, Home top goal card, refine success-rate table in Settings, best/expected/worst Silver and days from the median daily farm (Silver only, materials not counted); goals tests 132 pass
 - Discord Digest (ingest + screen): token-protected POST for a scheduled digest job (own DIGEST_TOKEN, links limited to Discord and lumivaraonline.com), server-side ⚡ Affects-your-build matching against the job's template, #digest screen with filters and offline cache, Home digest card; digest tests 86 pass
 - Export: Settings "Export data" downloads tags, templates, goals, refine rates, Silver days and digest as JSON (no tokens or caches); SHELL_VERSION v6; build check clean
+- Final review fixes: Remove token also clears the offline cache, cron-poll replies 502 when no fresh point was saved, README marks the digest source as undecided (Discord ToS)
 
 ## In Progress
-- Autopilot run (2026-12-05): M1 Silver Tracker finish, M2 Goal Coach, M3 Discord Digest ingest + screen, M4 Polish (export) + review
+- (nothing)
 
 ## Pending
 - Check install + offline on the phone (iPhone Safari and Android)
-- Later phases (2-5): Silver Tracker, Goal Coach + Push, Discord Digest, Polish
+- Deploy v6 (upload dist/, purge Cloudflare) and add the hourly cron-poll job on cron-job.org
+- Web Push (goal reminders, milestones, leak alerts): decide plain-PHP push vs a Composer library, VAPID keys on the server, test on iPhone
+- Discord Digest source: decide an allowed feed (admin-invited bot or manual paste + summaries); paste box needs an AI API key decision
+- Not built: best farming sessions (explorer has no area), Apply-to-template from digest, import of exported JSON

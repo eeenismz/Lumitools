@@ -112,7 +112,7 @@ With `DATA_PROVIDER=explorer`, the API reads `CHARACTER_NAME` from the Lumivara 
 
 The explorer only reports Silver now, so today's hourly chart needs a Silver point every hour. Add a second cron-job.org job:
 
-- URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-poll`, method GET, every hour (Asia/Bangkok), header `X-Cron-Token: <the same CRON_TOKEN>`.
+- URL `https://estains-tech.com/apps/lumitools/api/index.php?route=cron-poll`, method GET, every hour (Asia/Bangkok), header `X-Cron-Token: <the same CRON_TOKEN>`. It replies 502 when no fresh point could be saved (explorer down), so cron-job.org flags the failure.
 - Each run refreshes the snapshot (at most every 5 minutes, so it also saves a point) and replies `{"ok":true,"at":"...","silver":N}` with the newest point.
 - Without it, the Today section stays on "Needs hourly polling (cron-poll)" until two points exist for the day.
 
@@ -144,7 +144,11 @@ Refine success rates are entered by hand in Settings (one box per level, +1 to +
 
 ## Discord Digest
 
-The Digest screen shows items that an external scheduled job saved. The job reads `#kensei` and `#ironfist` in the owner's own browser session and saves a short summary of each new post. The app never calls Discord, never holds a Discord token, and makes no AI calls. Nothing here scrapes Discord.
+The Digest screen shows items that an external job saved through the `digest` endpoint.
+
+> ⚠️ **Source not decided yet.** Having a scheduled job read `#kensei` and `#ironfist` by driving the owner's signed-in Discord session is automation of a user account, which Discord's terms don't allow (the same reason the explorer's internal API isn't scraped). Allowed sources: a bot invited by a server admin, or items summarized from posts the owner pasted in by hand. Until that's decided, nothing feeds the endpoint.
+
+Each item is a short summary of one post. The app never calls Discord, never holds a Discord token, and makes no AI calls. Nothing here scrapes Discord.
 
 ### Setup
 
@@ -204,19 +208,6 @@ When an item is saved, the server checks it against the build template for the i
 - the other job's template is never used.
 
 Matched names are stored with the item and shown as "⚡ Affects your build". Templates are read at save time, so editing a template does not re-check older items. Items posted more than 60 days ago are deleted on every POST.
-
-### Instruction text for the scheduled Claude task
-
-Paste this into the scheduled task. Put the token in the task's own secret or environment setting, not in the instruction text:
-
-```
-Read the Discord channels #kensei and #ironfist in the owner's own browser session. The owner is already signed in: do not use any Discord token, API, bot or self-bot, and do not scrape anything outside that session.
-Only read posts newer than the last run (keep the last run time in your own notes).
-For each new post, write 1 to 3 short plain-English bullet lines (each under 280 characters), pick tags from skill, passive, stat, gear, patch, and note the author, the post time in UTC (ISO 8601 ending in Z) and the post's Discord link (https://discord.com/channels/...). Use the Discord message ID as the id.
-Send all the new posts in one request: POST https://estains-tech.com/apps/lumitools/api/index.php?route=digest with the header X-Digest-Token set to the DIGEST_TOKEN value and a JSON body {"items":[...]} of 1 to 50 items.
-If the reply is 400, fix only the item named in the error and send again.
-Do not post anything on Discord, and skip any post you cannot read rather than guessing.
-```
 
 ## Updating the app
 

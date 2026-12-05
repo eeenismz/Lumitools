@@ -250,8 +250,11 @@ try {
         // for the hourly chart. Replies with the newest point.
         lumi_provider()->getCurrentJob();
         $latest = lumi_db()->query('SELECT at, silver FROM silver_points ORDER BY at DESC LIMIT 1')->fetch();
-        lumi_respond(200, array(
-            'ok' => true,
+        // The provider serves the stored copy when the explorer is down, so check that a point was really saved
+        // just now: a 502 makes cron-job.org report the failure instead of showing green while the chart has gaps
+        $fresh = $latest && time() - strtotime($latest['at']) <= 15 * 60;
+        lumi_respond($fresh ? 200 : 502, array(
+            'ok' => $fresh,
             'at' => $latest ? $latest['at'] : null,
             'silver' => $latest ? (int) $latest['silver'] : null,
         ));

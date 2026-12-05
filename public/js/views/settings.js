@@ -264,6 +264,8 @@
 
     function removeToken() {
       api.setToken('');
+      // Without the token the cached personal data (gear, Silver, goals, digest) must not stay readable offline
+      if (window.LumiStore) window.LumiStore.clear();
       input.value = '';
       removeConfirm.hidden = true;
       tokenMsg.textContent = 'No token saved. Add one to load your character.';
