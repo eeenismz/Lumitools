@@ -88,6 +88,8 @@
     },
     // Discord Digest: the items the scheduled digest job posted, newest first (server default: 14 days).
     digest: function () { return request('route=digest'); },
+    // Settings: every saved item as one object (tags, templates, goals, refine rates, Silver days, Digest items).
+    exportData: function () { return request('route=export'); },
     refineRates: function () { return request('route=refine-rates'); },
     saveRefineRates: function (rates) { return request('route=refine-rates', { method: 'POST', body: rates }); }
   };

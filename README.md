@@ -2,7 +2,7 @@
 
 A personal, mobile-first PWA companion for a Lumivara Online character. It reads the character's real data from the game's public explorer and shows what the game doesn't: where Silver goes (spend by kind, derived farm income, daily trend), a Build Check for the worn gear, a search over every spare piece with the best spare per slot, each piece's location and trade history, and Goal Coach (Silver, gear refine, level and checklist goals with time estimates). The Digest screen shows the Discord posts that a scheduled job saved, and flags the ones that affect your build.
 
-Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates). **Digest** is reached from the Digest card on Home (it is not a tab).
+Screens: **Home** (insights, top goal), **Gear** (worn set, Blood Lord tags, search), **Silver** (tracker), **Goals** (Goal Coach), **Settings** (token, data source, refine rates, export). **Digest** is reached from the Digest card on Home (it is not a tab).
 
 ## Local dev
 
@@ -83,6 +83,12 @@ First deploy, in this order. Run the commands on the server. `<app folder>` is t
    - `curl -sI .../sw.js` → `cf-cache-status` is `BYPASS` or `DYNAMIC`, not `HIT`
 
 Later deploys: rebuild with `./build.sh`, upload `dist/` again and purge Cloudflare. An FTP upload never deletes files, so remove any file that is no longer in `dist/` from the server by hand (v2 dropped `js/views/character.js`). When deploying with `rsync --delete`, exclude `api/data/` so the server's database folder is never removed.
+
+This release (Settings export, `SHELL_VERSION` v6) adds no removed files, so nothing needs deleting on the server. Its notes:
+
+- `DIGEST_TOKEN` is needed only if the Discord digest job is used (see "Discord Digest" below). The app works without it.
+- The hourly `cron-poll` job is optional: without it, the Silver Today chart just waits for points.
+- Settings can export all saved data as one JSON file (Settings, "Export data"). Import is not available yet.
 
 ## Real data (explorer provider)
 

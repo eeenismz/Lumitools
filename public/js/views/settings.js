@@ -1,11 +1,15 @@
 /* Settings: access token (localStorage 'lumi.token', masked by default), read-only character name,
-   data source status, "Clear cached data" with a confirm step, and the refine success rates for Goal Coach.
+   data source status, "Clear cached data" with a confirm step, the refine success rates for Goal Coach,
+   and "Export data" (one JSON file of everything saved).
    Registered as window.LumiViews.settings(root). The route moves focus to the h1, not the token input. */
 (function () {
   'use strict';
   window.LumiViews = window.LumiViews || {};
 
   function el() { return window.Lumi.el.apply(null, arguments); }
+
+  // Calendar day in Thailand time as YYYY-MM-DD (en-CA formats that way), for the export file name.
+  var dayKeyFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' });
 
   function render(root) {
     var L = window.Lumi;
@@ -132,6 +136,44 @@
       ]),
       el('div', { class: 'stack' }, [clearBtn, confirmBox])
     ]));
+
+    // Export: the whole saved set as one JSON file, downloaded to the device. Import is not available yet.
+    var exportMsg = el('p', { class: 'small muted', text: '' });
+    var exportBtn = el('button', { type: 'button', class: 'btn btn--block', text: 'Export data', on: { click: exportData } });
+    root.appendChild(el('section', { class: 'card stack', 'aria-labelledby': 'set-export' }, [
+      el('h2', { id: 'set-export', text: 'Export data' }),
+      el('p', { class: 'muted small', text: 'Downloads your tags, templates, goals, refine rates, Silver days and Digest items as one JSON file. Tokens are never included. Import is not available yet.' }),
+      exportBtn,
+      exportMsg
+    ]));
+
+    // Fetches the export and saves it as lumitools-export-YYYY-MM-DD.json. A Blob URL plus a temporary link does the
+    // download; the URL is revoked after a short delay, because some browsers still need it for the save.
+    function exportData() {
+      if (!navigator.onLine) {
+        exportMsg.textContent = 'Offline: export needs a connection. Try again when you are back online.';
+        L.announce(exportMsg.textContent);
+        return;
+      }
+      exportBtn.disabled = true;
+      exportMsg.textContent = 'Preparing the export…';
+      api.exportData().then(function (data) {
+        var name = 'lumitools-export-' + dayKeyFmt.format(new Date()) + '.json';
+        var url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        var link = el('a', { href: url, download: name });
+        document.body.appendChild(link);
+        link.click();
+        link.parentNode.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        exportMsg.textContent = 'Export saved as ' + name + '.';
+        L.announce('Data exported.');
+        exportBtn.disabled = false;
+      }, function (err) {
+        exportMsg.textContent = 'Export failed. ' + L.errorText(err);
+        L.announce(exportMsg.textContent);
+        exportBtn.disabled = false;
+      });
+    }
 
     // Refine success rates for Goal Coach estimates: one box per level. The box +N is the percent chance to go from
     // +(N-1) to +N. Blank = unknown. The whole set is saved at once, so a blank box removes that level.

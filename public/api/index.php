@@ -136,6 +136,7 @@ $allowed = array(
     'cron-silver' => array('GET'),
     'cron-poll' => array('GET'),
     'digest' => array('GET', 'POST'),
+    'export' => array('GET'),
 );
 if (!isset($allowed[$route])) {
     lumi_respond(404, array('error' => 'not found'));
@@ -393,6 +394,62 @@ try {
     if ($route === 'refine-rates' && $method === 'GET') {
         // (object) keeps an empty set as {} (an empty PHP array would send [])
         lumi_respond(200, (object) lumi_refine_rates_load());
+    }
+
+    if ($route === 'export' && $method === 'GET') {
+        // Everything the user saved, as one file for the app to download. Left out on purpose: the env file and
+        // tokens, explorer_cache, snapshots and silver_points (cache-like data that rebuilds itself).
+        $pdo = lumi_db();
+        $tags = array_map('lumi_tag_out', $pdo->query('SELECT serial, set_name, note, updated_at FROM gear_tags ORDER BY serial')->fetchAll());
+        $templates = array();
+        foreach ($pdo->query('SELECT job, json, updated_at FROM templates ORDER BY job')->fetchAll() as $row) {
+            // object mode keeps empty JSON objects as {} instead of []
+            $template = json_decode($row['json']);
+            if (!is_object($template)) {
+                continue;
+            }
+            $template->updatedAt = $row['updated_at'];
+            $templates[] = $template;
+        }
+        // Goals: the columns as saved, with target and start decoded back from JSON
+        $goals = array();
+        foreach ($pdo->query('SELECT * FROM goals ORDER BY id')->fetchAll() as $row) {
+            $row['id'] = (int) $row['id'];
+            $row['target'] = json_decode($row['target']);
+            $row['start'] = $row['start'] !== null ? json_decode($row['start']) : null;
+            $goals[] = $row;
+        }
+        // Silver days: one row per Thailand date, by_kind decoded
+        $silverDays = array();
+        foreach ($pdo->query('SELECT * FROM silver_days ORDER BY day')->fetchAll() as $row) {
+            $row['silver_end'] = (int) $row['silver_end'];
+            $row['paid'] = (int) $row['paid'];
+            $row['sent'] = (int) $row['sent'];
+            $row['received'] = (int) $row['received'];
+            $row['by_kind'] = json_decode($row['by_kind']);
+            $silverDays[] = $row;
+        }
+        // Digest items: every saved item, summary, tags and matched decoded
+        $digest = array();
+        foreach ($pdo->query('SELECT * FROM digest_items ORDER BY posted_at, id')->fetchAll() as $row) {
+            $row['affects_build'] = (int) $row['affects_build'];
+            $row['summary'] = json_decode($row['summary']);
+            $row['tags'] = json_decode($row['tags']);
+            $row['matched'] = json_decode($row['matched']);
+            $digest[] = $row;
+        }
+        lumi_respond(200, array(
+            'exportedAt' => gmdate('Y-m-d\TH:i:s\Z'),
+            'app' => 'lumitools',
+            'version' => 1,
+            'tags' => $tags,
+            'templates' => $templates,
+            'goals' => $goals,
+            // (object) keeps an empty set as {}
+            'refineRates' => (object) lumi_refine_rates_load(),
+            'silverDays' => $silverDays,
+            'digest' => $digest,
+        ));
     }
 
     if ($route === 'digest' && $method === 'GET') {
